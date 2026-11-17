@@ -9,6 +9,9 @@ cannot place orders. The order-placing Broker adapter comes next (phase 4).
 from __future__ import annotations
 
 import os
+import time
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from ib_async import IB
 
@@ -18,6 +21,13 @@ SUMMARY_TAGS = ("NetLiquidation", "TotalCashValue", "BuyingPower", "AvailableFun
 
 
 REQUEST_TIMEOUT = 60.0  # seconds; ib_async's default (0) waits forever on a stuck Gateway
+
+# "No market data during competing live session": the paper login shares the live user's
+# data subscriptions, and a live session (TWS, IBKR Desktop, phone app) open anywhere takes
+# them. Scanner, history and quote requests then time out; data resumes by itself once the
+# live session logs out (2026-11-11: 12:44-13:02 ET). Hit 2026-11-13 and 2026-11-16.
+MARKET_DATA_IN_USE = 10197
+DATA_IN_USE_NOTE = "IBKR market data in use by a live IBKR login (error 10197)"
 
 
 def connect(readonly: bool = True, client_id: int | None = None) -> IB:
@@ -36,6 +46,67 @@ def connect(readonly: bool = True, client_id: int | None = None) -> IB:
     )
     ib.RequestTimeout = REQUEST_TIMEOUT
     return ib
+
+
+def market_data_blocked(ib, symbol: str = "SPY", wait: float = 6.0) -> bool:
+    """True when IBKR refuses a quote with error 10197 (a live login holds the data).
+
+    Used to classify a timeout after the fact; any failure of the probe itself returns
+    whether 10197 was seen so far (False), so the caller re-raises its original error."""
+    from ib_async import Stock
+
+    seen: list[int] = []
+
+    def on_error(req_id, code, *rest):
+        if code == MARKET_DATA_IN_USE:
+            seen.append(code)
+
+    ib.errorEvent += on_error
+    stock = Stock(symbol, "SMART", "USD")
+    try:
+        ib.qualifyContracts(stock)
+        ib.reqMktData(stock, "", False, False)
+        deadline = time.monotonic() + wait
+        while not seen and time.monotonic() < deadline:
+            ib.sleep(0.25)
+        ib.cancelMktData(stock)
+    except Exception:  # noqa: BLE001 - a stuck Gateway: let the caller raise its own error
+        pass
+    finally:
+        ib.errorEvent -= on_error
+    return bool(seen)
+
+
+def alert_market_data_in_use(where: str, send=None, today=None) -> bool:
+    """One urgent alert per day (marker data/logs/<date>-ibkr-10197.alerted), whichever job
+    sees it first. Returns True if this call raised the alert. Never raises."""
+    from horizon_trader.config import data_dir
+
+    today = today or datetime.now(ZoneInfo("America/New_York")).date()
+    marker = data_dir() / "logs" / f"{today}-ibkr-10197.alerted"
+    try:
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        with open(marker, "x", encoding="utf-8") as f:  # atomic: only the first caller wins
+            f.write(f"{datetime.now(ZoneInfo('America/New_York')):%H:%M:%S} {where}\n")
+    except FileExistsError:
+        return False
+    except OSError as exc:
+        print(f"(10197 marker not written: {exc!r})", flush=True)
+    title = "IBKR paper data blocked: a live IBKR login is using it"
+    body = (
+        f"{where} got error 10197 (no market data during competing live session).\n"
+        "A live IBKR session (TWS, IBKR Desktop or the phone app) holds the market data the "
+        "paper Gateway shares. While it stays logged in: ORB skips the day, option chains fall "
+        "back to Yahoo (delayed, no greeks), QQQ noise and the contest trader use Alpaca IEX.\n"
+        "Log out of the live session; paper data comes back by itself."
+    )
+    try:
+        if send is None:
+            from horizon_trader.ops.notify import send
+        send(title, body, "urgent")
+    except BaseException as exc:  # noqa: BLE001 - SystemExit when no channel is configured
+        print(f"(alert not sent: {exc!r})", flush=True)
+    return True
 
 
 def main() -> None:

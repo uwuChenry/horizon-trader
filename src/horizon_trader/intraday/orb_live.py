@@ -247,11 +247,22 @@ def scan_and_plan(ib, day: date, feats: pd.DataFrame, equity: float, log: dict):
     the IBKR executor (`run`) and the Alpaca one (`orb_alpaca`), so both trade the same pick."""
     from ib_async import Stock
 
+    from horizon_trader.execution import ibkr
     from horizon_trader.intraday.scanner_log import run_scan
 
     _wait_until(day, SCAN_AT, ib)
     ib.RequestTimeout = 30
-    symbols = run_scan(ib, *SCAN)
+    try:
+        symbols = run_scan(ib, *SCAN)
+    except TimeoutError:
+        if not ibkr.market_data_blocked(ib):
+            raise
+        # No honest fallback: a 1-exchange (IEX) or 15-minute-delayed scan would pick a
+        # different stock than the rule under test. Skip cleanly; orb_alpaca reads this too.
+        log["decision"] = f"skipped: {ibkr.DATA_IN_USE_NOTE}"
+        print(log["decision"], flush=True)
+        ibkr.alert_market_data_in_use("ORB scanner (09:35)")
+        return None, None
     log["scanner"] = {"at": pd.Timestamp.now(tz=NY), "symbols": symbols}
     contracts = [c for c in ib.qualifyContracts(*[Stock(s, "SMART", "USD") for s in symbols]) if c]
     bars = fetch_or_bars(ib, contracts)

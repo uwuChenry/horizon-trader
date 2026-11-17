@@ -103,3 +103,102 @@ def test_capture_writes_parquet_manifest_and_releases_lines(tmp_path, monkeypatc
     again = L.capture(date(2026, 11, 5), ib=FakeIB())  # already captured: skipped, kept
     assert again["underlyings"]["SPY"]["quoted"] == len(df)
     assert sorted(L.check()["underlying"]) == ["QQQ", "SPY"]
+
+
+def test_missing_lists_underlyings_with_nothing_quoted():
+    m = {
+        "underlyings": {
+            "SPY": {"quoted": 700},
+            "QQQ": {"error": "no live underlying price (market closed or no data)"},
+            "TSLA": {"quoted": 0, "contracts": 336},
+        }
+    }
+    assert L.missing(m) == ["QQQ", "TSLA"]
+    assert L.missing({"underlyings": {"SPY": {"quoted": 1}}}) == []
+
+
+class NoDataIB(FakeIB):
+    """Connected, but no quotes: what IBKR does during error 10197 (or a dead data farm)."""
+
+    def reqMktData(self, c, ticks, snap, reg):
+        self.lines += 1
+        return Tick(contract=c, last=None, close=None)
+
+
+class FakeYahooTicker:
+    options = ("2026-11-06", "2026-11-13", "2026-11-20", "2026-12-18")
+    fast_info = {"last_price": 100.0}
+
+    def option_chain(self, e):
+        strikes = [float(k) for k in range(80, 121)]
+
+        def side(right):
+            df = pd.DataFrame({
+                "contractSymbol": [f"SPY{e}{right}{k:g}" for k in strikes], "strike": strikes,
+                "lastPrice": 1.05, "bid": 1.0, "ask": 1.1, "volume": float("nan"),
+                "openInterest": 100.0, "impliedVolatility": 0.2,
+                "lastTradeDate": pd.Timestamp("2026-11-05 20:10", tz="UTC"),
+            })  # fmt: skip
+            if right == "C" and e == "2026-11-20":  # no quote at all: Yahoo shows 0/0
+                df.loc[df["strike"] == 102, ["bid", "ask"]] = 0.0
+            return df
+
+        return SimpleNamespace(calls=side("C"), puts=side("P"))
+
+
+FAKE_YF = SimpleNamespace(Ticker=lambda s: FakeYahooTicker())
+CFG = {"underlyings": ["SPY"], "weeklies": 2, "monthlies": 1, "band": 0.02, "grid_step": 0.01,
+       "dense_band": 0.01}  # fmt: skip
+
+
+def fake_yahoo(sym, day, cfg):
+    return L.yahoo_capture(sym, day, cfg, yf=FAKE_YF)
+
+
+def test_yahoo_capture_same_grid_tagged_and_without_greeks():
+    df, meta = L.yahoo_capture("SPY", date(2026, 11, 5), CFG, yf=FAKE_YF)
+    assert sorted(df["expiry"].unique()) == ["20261106", "20261113", "20261120"]
+    assert sorted(df["strike"].unique()) == [98, 99, 100, 101, 102]
+    assert len(df) == 3 * 5 * 2 and meta["quoted"] == len(df) - 1  # the 0/0 row
+    assert (df["source"] == "yahoo").all() and df["delta"].isna().all()
+    assert df["volume"].isna().all() and (df["spot"] == 100.0).all()
+    assert meta["source"] == "yahoo" and meta["expiries"] == ["20261106", "20261113", "20261120"]
+
+
+def test_capture_falls_back_to_yahoo_and_a_rerun_upgrades_to_ibkr(tmp_path, monkeypatch):
+    monkeypatch.setenv("HT_DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(L, "settings", lambda: CFG)
+    monkeypatch.setattr(L, "WAIT", 0.0)
+    day = date(2026, 11, 5)
+    path = tmp_path / "ibkr" / "options" / "2026-11-05" / "SPY.parquet"
+
+    m = L.capture(day, ib=NoDataIB(), yahoo=fake_yahoo)
+    spy = m["underlyings"]["SPY"]
+    assert spy["source"] == "yahoo" and "no live underlying price" in spy["ibkr_error"]
+    assert (pd.read_parquet(path)["source"] == "yahoo").all()
+    assert L.from_yahoo(m) == ["SPY"] and L.missing(m) == []
+
+    def must_not_call(*a):
+        raise AssertionError("Yahoo capture already stored; keep it")
+
+    m = L.capture(day, ib=NoDataIB(), yahoo=must_not_call)  # IBKR still dark: keep Yahoo
+    assert m["underlyings"]["SPY"]["source"] == "yahoo"
+
+    m = L.capture(day, ib=FakeIB(), yahoo=must_not_call)  # IBKR back: replace with IBKR
+    assert m["underlyings"]["SPY"]["source"] == "ibkr" and L.from_yahoo(m) == []
+    assert (pd.read_parquet(path)["source"] == "ibkr").all()
+    L.capture(day, ib=NoDataIB(), yahoo=must_not_call)  # IBKR capture is final
+    assert (pd.read_parquet(path)["source"] == "ibkr").all()
+
+
+def test_capture_reports_missing_when_yahoo_fails_too(tmp_path, monkeypatch):
+    monkeypatch.setenv("HT_DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(L, "settings", lambda: CFG)
+    monkeypatch.setattr(L, "WAIT", 0.0)
+
+    def broken(*a):
+        raise RuntimeError("rate limited")
+
+    m = L.capture(date(2026, 11, 5), ib=NoDataIB(), yahoo=broken)
+    assert L.missing(m) == ["SPY"] and "rate limited" in m["underlyings"]["SPY"]["yahoo_error"]
+    assert not (tmp_path / "ibkr" / "options" / "2026-11-05" / "SPY.parquet").exists()

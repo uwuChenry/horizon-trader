@@ -12,6 +12,11 @@ price, and per contract bid/ask/sizes, last, volume, open interest and IBKR's mo
 Written to data/ibkr/options/<date>/<UNDERLYING>.parquet with a manifest.json; an underlying
 already captured that day is skipped (re-run to fill gaps). READ-ONLY: `readonly=True`
 connection with its own client id; it never places an order.
+
+Fallback: an underlying IBKR can't quote (Gateway down, or error 10197 while a live IBKR login
+holds the shared market data) is taken from Yahoo instead: same expiries and strike grid,
+option quotes ~15 min delayed, no greeks/sizes, every row `source="yahoo"` (IBKR rows say
+"ibkr"). The job then exits 1 so it alerts; a re-run retries IBKR for the Yahoo names.
 """
 
 from __future__ import annotations
@@ -181,14 +186,69 @@ def capture_one(ib, symbol: str, today: date, cfg: dict) -> tuple[pd.DataFrame, 
     df = pd.DataFrame(rows)
     if len(df):
         df["spot"] = spot
+        df["source"] = "ibkr"
     quoted = int((df["bid"].notna() & df["ask"].notna()).sum()) if len(df) else 0
     meta = {"spot": spot, "expiries": expiries, "strikes": len(picked),
-            "contracts": len(contracts), "quoted": quoted, "captured_utc": captured}  # fmt: skip
+            "contracts": len(contracts), "quoted": quoted, "captured_utc": captured,
+            "source": "ibkr"}  # fmt: skip
     return df, meta
 
 
-def capture(day: date | None = None, only: list[str] | None = None, ib=None) -> dict:
+# ---------- Yahoo fallback ----------
+
+
+def yahoo_capture(symbol: str, today: date, cfg: dict, yf=None) -> tuple[pd.DataFrame, dict]:
+    """Fallback when IBKR has no data (Gateway down, or error 10197): Yahoo's chain for the
+    same expiries and strike grid. Option quotes are ~15 minutes delayed and carry no greeks,
+    sizes or con_id; rows are tagged source='yahoo' so research can keep them apart."""
+    if yf is None:
+        import yfinance as yf
+
+        yf.set_tz_cache_location(str(config.data_dir() / "yfinance-cache"))
+    ticker = yf.Ticker(symbol)
+    spot = _num(ticker.fast_info["last_price"])
+    if not spot:
+        return pd.DataFrame(), {"error": "Yahoo: no underlying price"}
+    by_code = {e.replace("-", ""): e for e in ticker.options}  # Yahoo lists 2026-11-20
+    expiries = select_expiries(list(by_code), today, cfg["weeklies"], cfg["monthlies"])
+    chains = {}
+    for e in expiries:
+        c = ticker.option_chain(by_code[e])
+        chains[e] = pd.concat([c.calls.assign(right="C"), c.puts.assign(right="P")])
+    strikes = sorted({float(k) for ch in chains.values() for k in ch["strike"]})
+    picked = set(select_strikes(strikes, spot, cfg["band"], cfg["grid_step"], cfg["dense_band"]))
+    captured = datetime.now(UTC).isoformat(timespec="seconds")
+    rows = []
+    for e, ch in chains.items():
+        for r in ch[ch["strike"].astype(float).isin(picked)].itertuples(index=False):
+            bid, ask = _num(r.bid), _num(r.ask)
+            if not bid and not ask:  # Yahoo shows 0/0 for "no quote"
+                bid = ask = None
+            rows.append({
+                "captured_utc": captured, "underlying": symbol, "expiry": e,
+                "strike": float(r.strike), "right": r.right, "con_id": None,
+                "local_symbol": r.contractSymbol, "bid": bid, "ask": ask, "bid_size": None,
+                "ask_size": None, "last": _num(r.lastPrice), "volume": _num(r.volume),
+                "open_interest": _num(r.openInterest), "iv": _num(r.impliedVolatility),
+                "delta": None, "gamma": None, "vega": None, "theta": None, "und_price": None,
+                "market_data_type": None, "last_trade_time": str(r.lastTradeDate),
+            })  # fmt: skip
+    df = pd.DataFrame(rows)
+    if len(df):
+        df["spot"] = spot
+        df["source"] = "yahoo"
+    quoted = int((df["bid"].notna() & df["ask"].notna()).sum()) if len(df) else 0
+    meta = {"spot": spot, "expiries": expiries, "strikes": len(picked), "contracts": len(df),
+            "quoted": quoted, "captured_utc": captured, "source": "yahoo",
+            "note": "Yahoo fallback: option quotes ~15 min delayed, no greeks"}  # fmt: skip
+    return df, meta
+
+
+def capture(day: date | None = None, only: list[str] | None = None, ib=None, yahoo=None) -> dict:
+    """IBKR first; any underlying IBKR can't quote falls back to Yahoo (`yahoo`, default
+    `yahoo_capture`). A re-run retries IBKR for names that only have a Yahoo capture."""
     day = day or datetime.now(NY).date()
+    yahoo = yahoo or yahoo_capture
     cfg = settings()
     names = only or sorted(set(cfg["underlyings"]) | set(journal_underlyings()))
     out = out_dir(day.isoformat())
@@ -200,33 +260,68 @@ def capture(day: date | None = None, only: list[str] | None = None, ib=None) -> 
     blob = json.dumps(cfg, sort_keys=True).encode()
     manifest["config_sha"] = hashlib.sha256(blob).hexdigest()[:12]
     own = ib is None
+    no_ibkr = None
     if own:
         from horizon_trader.execution.ibkr import connect
 
-        ib = connect(readonly=True, client_id=CLIENT_ID)
+        try:
+            ib = connect(readonly=True, client_id=CLIENT_ID)
+        except Exception as exc:  # noqa: BLE001 - Gateway down: Yahoo for every name
+            ib, no_ibkr = None, f"no IBKR connection ({exc!r})"
     try:
-        ib.reqMarketDataType(1)  # live only: a delayed snapshot isn't worth storing
+        if ib is not None:
+            ib.reqMarketDataType(1)  # live only: a delayed snapshot isn't worth storing
         for sym in names:
             path = out / f"{sym}.parquet"
-            if path.exists():
+            had_yahoo = manifest["underlyings"].get(sym, {}).get("source") == "yahoo"
+            if path.exists() and not had_yahoo:
                 print(f"  {sym}: already captured")
                 continue
             t0 = time.monotonic()
-            try:
-                df, meta = capture_one(ib, sym, day, cfg)
-            except Exception as exc:  # noqa: BLE001 - one bad name shouldn't stop the rest
-                df, meta = pd.DataFrame(), {"error": repr(exc)}
+            df, meta = pd.DataFrame(), {"error": no_ibkr}
+            if ib is not None:
+                try:
+                    df, meta = capture_one(ib, sym, day, cfg)
+                except Exception as exc:  # noqa: BLE001 - one bad name shouldn't stop the rest
+                    df, meta = pd.DataFrame(), {"error": repr(exc)}
+            if not (len(df) and meta.get("quoted")):
+                ibkr_error = meta.get("error") or "IBKR returned no quotes"
+                if path.exists():  # a Yahoo capture from an earlier run today: keep it
+                    print(f"  {sym}: IBKR still has no data ({ibkr_error}); keeping Yahoo")
+                    continue
+                try:
+                    df, meta = yahoo(sym, day, cfg)
+                except Exception as exc:  # noqa: BLE001
+                    df, meta = pd.DataFrame(), {"error": f"Yahoo: {exc!r}"}
+                if len(df) and meta.get("quoted"):
+                    meta["ibkr_error"] = ibkr_error
+                else:
+                    meta = {"error": ibkr_error, "yahoo_error": meta.get("error", "no quotes")}
             meta["seconds"] = round(time.monotonic() - t0, 1)
             if len(df) and meta.get("quoted"):
                 df.to_parquet(path, index=False)
             manifest["underlyings"][sym] = meta
-            print(f"  {sym}: {meta.get('quoted', 0)}/{meta.get('contracts', 0)} quoted "
-                  f"{meta.get('error', '')} ({meta['seconds']}s)", flush=True)  # fmt: skip
+            how = "via YAHOO " if meta.get("source") == "yahoo" else ""
+            why = meta.get("ibkr_error") or meta.get("error") or ""
+            print(f"  {sym}: {meta.get('quoted', 0)}/{meta.get('contracts', 0)} quoted {how}"
+                  f"{why} ({meta['seconds']}s)", flush=True)  # fmt: skip
             manifest_path.write_text(json.dumps(manifest, indent=1), encoding="utf-8")
     finally:
-        if own:
+        if own and ib is not None:
             ib.disconnect()
     return manifest
+
+
+def missing(manifest: dict) -> list[str]:
+    """Underlyings with nothing stored today (a missed day can't be recovered later)."""
+    names = manifest.get("underlyings", {})
+    return sorted(sym for sym, meta in names.items() if not meta.get("quoted"))
+
+
+def from_yahoo(manifest: dict) -> list[str]:
+    """Underlyings stored from the Yahoo fallback (delayed, no greeks) instead of IBKR."""
+    names = manifest.get("underlyings", {})
+    return sorted(sym for sym, meta in names.items() if meta.get("source") == "yahoo")
 
 
 def check(days: int = 20) -> pd.DataFrame:
@@ -258,8 +353,19 @@ def main() -> None:
     if now.weekday() >= 5 or not (9 * 60 + 35 <= now.hour * 60 + now.minute <= 16 * 60):
         print("warning: outside 9:35-16:00 ET on a weekday; quotes will be missing or stale")
     m = capture(only=a.only)
-    ok = sum(1 for v in m["underlyings"].values() if v.get("quoted"))
+    lost, yahoo = missing(m), from_yahoo(m)
+    ok = len(m["underlyings"]) - len(lost)
     print(f"{ok}/{len(m['underlyings'])} underlyings captured -> {out_dir(now.date().isoformat())}")
+    if lost or yahoo:
+        # Exit 1 so the job alerts. A rerun before 16:00 ET skips names already on IBKR and
+        # retries IBKR for the Yahoo ones.
+        if yahoo:
+            print(f"ERROR: IBKR had no data; Yahoo fallback (~15 min delayed, no greeks) for "
+                  f"{', '.join(yahoo)}", flush=True)  # fmt: skip
+        if lost:
+            print(f"ERROR: no chain stored at all for {', '.join(lost)}", flush=True)
+        print("rerun before 16:00 ET: `uv run python -m horizon_trader.ops.jobs options_log`")
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

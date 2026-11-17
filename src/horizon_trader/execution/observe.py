@@ -137,6 +137,7 @@ def candidate_decisions(ib, contracts, symbols, log):
 def capture(seconds=20.0, session=False):
     from ib_async import ExecutionFilter, Stock
 
+    from horizon_trader.execution import ibkr
     from horizon_trader.execution.ibkr import connect
     from horizon_trader.intraday.scanner_log import run_scan
 
@@ -178,6 +179,8 @@ def capture(seconds=20.0, session=False):
                 message=message,
                 symbol=getattr(contract, "symbol", None),
             )
+            if code == ibkr.MARKET_DATA_IN_USE:  # once a day across jobs (marker file)
+                ibkr.alert_market_data_in_use("observer (09:24 subscriptions)")
 
         def quotes(tickers):
             for ticker in tickers:
