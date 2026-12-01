@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "id": "research:journal_v2",
+  "name": "Journal v2: Astra + Claude vote on tomorrow, traded on Alpaca paper",
+  "kind": "forward",
+  "status": "running",
+  "verdict": "Forward test from 2026-11-25: gpt-6.2-astra and Claude Opus 5.5 (max effort) forecast SPY/QQQ with code-computed tomorrow facts; the vote calls only when both agree and trades TQQQ + a QQQ 1DTE option on Alpaca paper. Pre-registered KILL at 120 run days, PASS needs ~400 calls.",
+  "tags": [
+    "llm",
+    "agents",
+    "options",
+    "macro"
+  ],
+  "updated": "2026-11-24",
+  "start": "2026-11-25",
+  "report": "README.md",
+  "include": [
+    "*.md"
+  ],
+  "code": [
+    "src/horizon_trader/agents/journal_v2.py",
+    "src/horizon_trader/agents/prompts_v2.py",
+    "src/horizon_trader/agents/tomorrow.py",
+    "src/horizon_trader/agents/journal_trader.py"
+  ]
+}

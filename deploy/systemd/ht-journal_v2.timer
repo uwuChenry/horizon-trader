@@ -1,0 +1,11 @@
+[Unit]
+Description=horizon-trader journal v2 (Astra + Claude vote)
+
+[Timer]
+OnCalendar=Mon..Fri 14:30 America/New_York
+Unit=ht-job@journal_v2.service
+Persistent=false
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

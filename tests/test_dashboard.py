@@ -239,6 +239,80 @@ def test_live_alpaca_follower_ledger_and_journal_health(client, tmp_path):
     assert journal["status"] == "bad"  # a day folder without decision.json = a failed run
 
 
+def test_journal_day_serves_each_roles_exact_prompt(client, tmp_path):
+    day = tmp_path / "data" / "journal" / "days" / "2026-11-24"
+    (day / "reports").mkdir(parents=True)
+    (day / "raw").mkdir()
+    (day / "packet.md").write_text("# Market packet", encoding="utf-8")
+    (day / "reports" / "news.md").write_text("news report", encoding="utf-8")
+    (day / "raw" / "news.prompt.md").write_text("header + news role + packet", encoding="utf-8")
+    (day / "raw" / "trader.prompt.md").write_text("trader prompt", encoding="utf-8")
+    wrapper = {"reasoning_effort": "high", "web_searches": 16, "result": "news report"}
+    rec = {"role": "news", "model": "gpt-6.1-sol", "tools": ["WebSearch"], "wrapper": wrapper}
+    (day / "raw" / "news.json").write_text(json.dumps(rec), encoding="utf-8")
+    got = client.get("/api/journal/2026-11-24").json()
+    assert got["prompts"] == {"news": "header + news role + packet", "trader": "trader prompt"}
+    assert got["meta"]["news"]["web_searches"] == 16 and got["meta"]["news"]["effort"] == "high"
+    assert got["packet"] == "# Market packet" and got["reports"] == {"news": "news report"}
+
+
+def test_journal_v2_serves_votes_reports_prompts_and_token_use(client, tmp_path):
+    root = tmp_path / "data" / "journal" / "v2"
+    day = root / "days" / "2026-11-25"
+    (day / "reports").mkdir(parents=True)
+    (day / "raw").mkdir()
+    (root / "days" / "2026-11-30").mkdir()  # started, no vote yet
+    (day / "packet.md").write_text("# Market packet", encoding="utf-8")
+    (day / "tomorrow.md").write_text("# Tomorrow facts", encoding="utf-8")
+    (day / "reports" / "news.md").write_text("news report", encoding="utf-8")
+    (day / "raw" / "news.prompt.md").write_text("news prompt", encoding="utf-8")
+    (day / "raw" / "forecaster_claude.prompt.md").write_text("forecaster prompt", "utf-8")
+    codex_usage = {"input_tokens": 2_000_000, "cached_input_tokens": 1_900_000,
+                   "output_tokens": 9000}  # fmt: skip
+    news = {"model": "gpt-6.2-sol", "effort": "high", "web": True,
+            "wrapper": {"usage": codex_usage, "web_searches": 40}}  # fmt: skip
+    claude_usage = {"input_tokens": 18, "cache_read_input_tokens": 270_000,
+                    "cache_creation_input_tokens": 64_000, "output_tokens": 34_000}  # fmt: skip
+    wrapper = {"usage": claude_usage, "num_turns": 17, "total_cost_usd": 1.43}
+    claude = {"model": "claude-opus-5-5", "effort": "max", "web": True, "wrapper": wrapper}
+    (day / "raw" / "news.json").write_text(json.dumps(news), encoding="utf-8")
+    (day / "raw" / "forecaster_claude.json").write_text(json.dumps(claude), encoding="utf-8")
+    by_model = {"astra": {"direction": "up", "p_up": 52}, "claude": {"direction": "up", "p_up": 55}}
+    vote = {"QQQ_1": {"direction": "up", "p_up": 53.5, "by_model": by_model}}
+    rec = {"date": "2026-11-25", "decided_at": "2026-11-25T14:42:00-05:00", "prompt_sha": "abc",
+           "analyst": ["gpt-6.2-sol", "high"], "forecasters": {}, "calls": {},
+           "errors": {"analyst_earnings": "usage limit"}, "problems": {"astra": ["x"]},
+           "vote": vote}  # fmt: skip
+    (day / "vote.json").write_text(json.dumps(rec), encoding="utf-8")
+    pd.DataFrame([{"date": "2026-11-25", "ticker": "QQQ", "horizon_days": 1, "source": "vote",
+                   "model": "m", "direction": "up", "p_up": 53.5, "prompt_sha": "abc",
+                   "exit_date": "", "ret": None, "hit": None}]).to_csv(
+        root / "scored_forecasts.csv", index=False)  # fmt: skip
+    live = tmp_path / "data" / "live" / "journal_tqqq_alpaca"
+    live.mkdir(parents=True)
+    (live / "equity.csv").write_text("date,equity,cash\n2026-11-25,5001.1,25.5\n", "utf-8")
+
+    got = client.get("/api/journal_v2").json()
+    assert [d["date"] for d in got["days"]] == ["2026-11-30", "2026-11-25"]
+    assert got["days"][0]["complete"] is False
+    assert got["days"][1]["vote"]["QQQ_1"]["p_up"] == 53.5
+    assert got["days"][1]["errors"] == ["analyst_earnings"] and got["days"][1]["problems"] == ["x"]
+    trades = {t["name"]: t for t in got["trades"]}
+    assert trades["journal_tqqq_alpaca"]["equity"] == 5001.1
+    assert trades["journal_qqq1dte_alpaca"]["equity"] is None
+    assert got["forecasts"]["total"] == 1
+
+    d = client.get("/api/journal_v2/2026-11-25").json()
+    assert d["reports"] == {"news": "news report"} and d["tomorrow"] == "# Tomorrow facts"
+    assert d["prompts"] == {"news": "news prompt", "forecaster_claude": "forecaster prompt"}
+    n, c = d["meta"]["news"], d["meta"]["forecaster_claude"]
+    assert n["input_tokens"] == 2_000_000 and n["cached_input_tokens"] == 1_900_000
+    assert n["web_searches"] == 40 and n["effort"] == "high"
+    assert c["input_tokens"] == 18 + 270_000 + 64_000 and c["cached_input_tokens"] == 270_000
+    assert c["turns"] == 17 and c["cost_usd"] == 1.43
+    assert client.get("/api/journal_v2/2026-01-01").status_code == 404
+
+
 def test_spa_fallback_serves_index_for_client_routes(tmp_path):
     dist = tmp_path / "dist"
     (dist / "assets").mkdir(parents=True)

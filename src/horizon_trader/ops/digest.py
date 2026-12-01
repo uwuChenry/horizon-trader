@@ -25,6 +25,8 @@ DIGEST_JOBS = {
     "contest": "AI contest",
     "contest_watch": "AI contest watch",
     "options_log": "Option chains",
+    "journal_v2": "Journal v2",
+    "journal_trade": "Journal trade (Alpaca paper)",
     "evening": "Evening",
     "llm_monthly": "LLM fundamentals",
 }

@@ -104,8 +104,12 @@ def day(day: str) -> dict:
         p = folder / "reports" / f"{role}.md"
         if p.exists():
             reports[role] = p.read_text(encoding="utf-8")
-    meta = {}
+    meta, prompts = {}, {}
     for role in [*ROLES, "trader"]:
+        # the exact text the model received: header, role instructions, packet, earlier reports
+        p = folder / "raw" / f"{role}.prompt.md"
+        if p.exists():
+            prompts[role] = p.read_text(encoding="utf-8")
         raw = _json(folder / "raw" / f"{role}.json")
         if raw:
             w = raw.get("wrapper", {})
@@ -113,6 +117,7 @@ def day(day: str) -> dict:
                 "model": raw.get("model"), "tools": raw.get("tools"),
                 "started": raw.get("started"), "finished": raw.get("finished"),
                 "cost_usd": w.get("total_cost_usd"), "turns": w.get("num_turns"),
+                "effort": w.get("reasoning_effort"), "web_searches": w.get("web_searches"),
             }  # fmt: skip
     packet = folder / "packet.md"
     return clean({
@@ -120,5 +125,6 @@ def day(day: str) -> dict:
         "record": _json(folder / "decision.json"),
         "packet": packet.read_text(encoding="utf-8") if packet.exists() else None,
         "reports": reports,
+        "prompts": prompts,
         "meta": meta,
     })  # fmt: skip

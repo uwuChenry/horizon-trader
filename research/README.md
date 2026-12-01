@@ -7,7 +7,7 @@ Each study is a folder: `README.md` (verdict first), `result.json` (status, verd
 tags, period, artifacts), an optional `protocol.md` written before the results, and
 small evidence files. Large data stays under `data/` and is referenced as `data:...`.
 
-**1** core · **10** candidate · **3** running · **5** inconclusive · **3** idea · **16** reference · **37** dead
+**1** core · **10** candidate · **4** running · **5** inconclusive · **3** idea · **16** reference · **37** dead
 
 ## Core: trading or forward-testing now
 
@@ -35,6 +35,7 @@ small evidence files. Large data stays under `data/` and is referenced as `data:
 | Study | Verdict | Period | Tags |
 |---|---|---|---|
 | [Treasury calendar forward test: month-end and FOMC windows in IEF (from 2026-11-25)](diversifiers/treasury_forward/README.md) | Frozen 2026-11-24: IEF in each month's last 2 sessions and in the 3 sessions around FOMC decisions, scored from official closes against placebo windows. Checkpoint 1 (2027-12-02) can only kill a component (mean <= placebo); PASS at 24 months needs pooled t >= 1.5 above zero and the placebo. |  | bonds, calendar, fomc, forward |
+| [Journal v2: Astra + Claude vote on tomorrow, traded on Alpaca paper](journal_v2/README.md) | Forward test from 2026-11-25: gpt-6.2-astra and Claude Opus 5.5 (max effort) forecast SPY/QQQ with code-computed tomorrow facts; the vote calls only when both agree and trades TQQQ + a QQQ 1DTE option on Alpaca paper. Pre-registered KILL at 120 run days, PASS needs ~400 calls. |  | llm, agents, options, macro |
 | [LLM fundamental scores, monthly forward test (Claude from 2026-10-01, GPT-6.1 Sol from 2026-11-05)](llm_fundamentals/README.md) | Monthly LLM scores of the 200 largest companies, forward test: claude-opus-5-5 for 2 months, then gpt-6.1-sol from 2026-11-05 (a new test). PASS after 12 runs of one model if mean 1-month rank IC > 0 (t > 1) and the top 20 beat equal weight; KILL if IC <= 0. |  | llm, stocks, fundamentals |
 | [QQQ morning reversals at prior-session levels](qqq_levels/README.md) | Prospective weak-market QQQ study of prior-low reclaims and failed rallies at the prior high, with control levels and two broker cost models. |  | qqq, intraday, execution |
 

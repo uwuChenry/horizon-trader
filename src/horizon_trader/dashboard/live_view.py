@@ -60,6 +60,18 @@ STRATEGIES: dict[str, dict] = {
         "pair": "orb",
         "about": "The IBKR runner's pick traded on Alpaca at $0 commission, to compare mechanics.",
     },
+    "journal_tqqq_alpaca": {
+        "label": "Journal v2 vote: TQQQ", "broker": "Alpaca paper", "style": "position",
+        "benchmarks": ["QQQ"],
+        "about": "TQQQ long or short $5k close to close on the QQQ 1-day call when gpt-6.2-astra "
+                 "and Claude Opus agree; flat otherwise.",
+    },
+    "journal_qqq1dte_alpaca": {
+        "label": "Journal v2 vote: QQQ 1DTE", "broker": "Alpaca paper", "style": "position",
+        "benchmarks": ["QQQ"],
+        "about": "One QQQ next-day option ~1 sd in the money on the v2 vote, sold at the next "
+                 "run (never held into expiry).",
+    },
     "treasury_calendar_shadow": {
         "label": "Treasury calendar (IEF windows)", "broker": "Simulator", "style": "position",
         "benchmarks": ["IEF"],

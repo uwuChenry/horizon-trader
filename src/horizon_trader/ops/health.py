@@ -37,6 +37,8 @@ LOG_SUFFIXES = {
     "contest_watch": ["contest-watch"],
     "options_log": ["options"],
     "options_0dte": ["options-0dte"],
+    "journal_v2": ["journal-v2"],
+    "journal_trade": ["journal-trade"],
     "evening": ["evening", "contest", "orb"],
     "llm_monthly": ["llm-fundamentals"],
 }
@@ -252,6 +254,11 @@ def health(today: date | None = None, gateway=None) -> list[dict]:
                 if (d / "decision.json").exists()]  # fmt: skip
         out.append(check("Forecast journal (15:00, Codex login)", _latest_stem(days), today, 1,
                          "journal decision"))  # fmt: skip
+    v2 = data / "journal" / "v2" / "days"
+    if v2.exists():  # missing day: Codex or Claude login expired?
+        votes = [d for d in v2.glob("????-??-??") if (d / "vote.json").exists()]
+        out.append(check("Journal v2 (14:30, Codex + Claude)", _latest_stem(votes), today, 1,
+                         "v2 vote"))  # fmt: skip
     runs = sorted(p.name for p in (data / "llm" / "fundamental_scores").glob("????-??-??"))
     if runs:
         last = date.fromisoformat(runs[-1])

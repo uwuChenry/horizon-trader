@@ -65,6 +65,12 @@ EXPECTED = {
     "options_0dte": [
         ("run", "datasources.ibkr_options_log", ["zero_dte"], "options-0dte"),
     ],
+    "journal_v2": [
+        ("run", "agents.journal_v2", ["run"], "journal-v2"),
+    ],
+    "journal_trade": [
+        ("run", "agents.journal_trader", ["run"], "journal-trade"),
+    ],
     "evening": [
         ("run", "run_daily", ["--mode", "shadow"], "evening"),
         ("run", "run_daily", ["--mode", "alpaca"], "evening"),
@@ -138,6 +144,8 @@ def isolated(monkeypatch, tmp_path):
 def test_job_order_logs_and_subprocess_contract(job, tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("ALPACA_DAILY_BOOK_API_KEY", "PK-test")
     monkeypatch.setenv("ALPACA_ORB_API_KEY", "PK-test")
+    monkeypatch.setenv("ALPACA_JOURNAL_TQQQ_API_KEY", "PK-test")
+    monkeypatch.setenv("ALPACA_JOURNAL_OPTIONS_API_KEY", "PK-test")
     monkeypatch.setenv("OPS_TEST_INHERITED", "present")
     fake = FakeRunner()
     assert jobs.run_job(job, TODAY, fake, background_launcher=fake.background) == 0
@@ -532,3 +540,10 @@ def test_digest_failure_never_fails_the_job(error, capsys):
 
     assert jobs.run_job("options_log", TODAY, FakeRunner(), notifier=notifier) == 0
     assert "digest not sent" in capsys.readouterr().out
+
+
+def test_journal_trade_needs_both_alpaca_journal_accounts(monkeypatch):
+    monkeypatch.setenv("ALPACA_JOURNAL_TQQQ_API_KEY", "PK-test")
+    monkeypatch.delenv("ALPACA_JOURNAL_OPTIONS_API_KEY", raising=False)
+    fake = FakeRunner()
+    assert jobs.run_job("journal_trade", TODAY, fake) == 0 and not fake.calls

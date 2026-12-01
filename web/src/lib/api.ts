@@ -527,9 +527,99 @@ export type JournalDay = {
   } | null;
   packet: string | null;
   reports: Record<string, string>;
-  meta: Record<string, { model: string; tools: string[]; started: string; finished: string; cost_usd: number | null; turns: number | null }>;
+  prompts: Record<string, string>; // exact prompt each role received (raw/<role>.prompt.md)
+  meta: Record<
+    string,
+    {
+      model: string;
+      tools: string[];
+      started: string;
+      finished: string;
+      cost_usd: number | null;
+      turns: number | null;
+      effort: string | null;
+      web_searches: number | null;
+    }
+  >;
+};
+
+// Journal v2 (agents/journal_v2.py): two models forecast independently, the vote calls only when they agree.
+export type V2Call = { direction: "up" | "down"; p_up: number };
+export type V2Vote = { direction: "up" | "down" | "none"; p_up: number | null; by_model: Record<string, V2Call> };
+export type V2Stat = {
+  segment?: string; // prompt_sha: each prompt or model change starts a new test segment
+  segment_start?: string;
+  source: string; // astra | claude | vote
+  horizon: number;
+  days: number;
+  calls: number;
+  scored: number;
+  hit_rate?: number;
+  always_up?: number;
+  always_down?: number;
+  brier?: number | null;
+  brier_always_54?: number;
+  yesterday_direction?: number | null;
+  v1_same_calls?: number | null;
+};
+export type V2DayRow = {
+  date: string;
+  complete: boolean;
+  prompt_sha?: string;
+  vote?: Record<string, V2Vote>; // key "QQQ_1" etc.
+  errors?: string[];
+  problems?: string[];
+};
+export type V2Trade = { name: string; label: string; start: number; equity: number | null; date: string | null; days: number };
+export type JournalV2Payload = {
+  exists: boolean;
+  summary: { updated: string; rows: V2Stat[] } | null;
+  days: V2DayRow[];
+  trades: V2Trade[];
+  forecasts: Table | null;
+};
+export type V2Decision = {
+  bull_case: string;
+  bear_case: string;
+  forecasts: { ticker: string; horizon_days: number; p_up: number; direction: "up" | "down" }[];
+  key_drivers: string[];
+  would_change_mind: string;
+};
+export type V2CallMeta = {
+  model: string;
+  effort: string | null;
+  web: boolean | null;
+  started: string | null;
+  finished: string | null;
+  input_tokens: number | null;
+  cached_input_tokens: number | null;
+  output_tokens: number | null;
+  web_searches: number | null;
+  turns: number | null;
+  cost_usd: number | null;
+};
+export type JournalV2Day = {
+  date: string;
+  record: {
+    decided_at: string;
+    prompt_sha: string;
+    analyst: [string, string];
+    forecasters: Record<string, [string, string, boolean]>; // source -> (model, effort, web)
+    calls: Record<string, V2Decision | null>;
+    errors: Record<string, string>;
+    problems: Record<string, string[]>;
+    vote: Record<string, V2Vote>;
+  } | null;
+  packet: string | null;
+  tomorrow: string | null;
+  reports: Record<string, string>;
+  prompts: Record<string, string>; // exact prompt each role received (raw/<role>.prompt.md)
+  meta: Record<string, V2CallMeta>;
 };
 
 export const useJournal = () => useQuery({ queryKey: ["journal"], queryFn: () => get<JournalPayload>("/api/journal") });
+export const useJournalV2 = () => useQuery({ queryKey: ["journalv2"], queryFn: () => get<JournalV2Payload>("/api/journal_v2") });
+export const useJournalV2Day = (day: string | null) =>
+  useQuery({ queryKey: ["journalv2day", day], queryFn: () => get<JournalV2Day>(`/api/journal_v2/${day}`), enabled: !!day });
 export const useJournalDay = (day: string | null) =>
   useQuery({ queryKey: ["journalday", day], queryFn: () => get<JournalDay>(`/api/journal/${day}`), enabled: !!day });

@@ -13,6 +13,7 @@ import { BacktestsPage } from "./pages/Backtests";
 import { ComparePage } from "./pages/Compare";
 import { DocPage, FilePage } from "./pages/Doc";
 import { JournalPage } from "./pages/Journal";
+import { JournalV2Page } from "./pages/JournalV2";
 import { LedgerPage } from "./pages/Ledger";
 import { LivePage } from "./pages/Live";
 import { NotFound } from "./pages/NotFound";
@@ -40,6 +41,7 @@ const router = createBrowserRouter([
       { path: "/live", element: <LivePage /> },
       { path: "/live/:name", element: <LedgerPage /> },
       { path: "/journal", element: <JournalPage /> },
+      { path: "/journal/v2", element: <JournalV2Page /> },
       { path: "/orb", element: <OrbPage /> },
       { path: "*", element: <NotFound /> },
     ],

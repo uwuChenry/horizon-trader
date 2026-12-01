@@ -55,6 +55,9 @@ GUARDED = [
     ("horizon_trader.llm.fundamentals", ["run"]),
     ("horizon_trader.datasources.ibkr_options_log", ["capture"]),
     ("horizon_trader.datasources.ibkr_options_log", ["zero_dte"]),
+    ("horizon_trader.agents.journal_v2", ["run"]),
+    ("horizon_trader.agents.journal_v2", ["score"]),
+    ("horizon_trader.agents.journal_trader", ["run"]),
     ("horizon_trader.intraday.scanner_log", ["capture"]),
     ("horizon_trader.execution.observe", ["--session"]),
 ]

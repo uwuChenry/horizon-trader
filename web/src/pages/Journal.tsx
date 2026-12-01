@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import { CircleCheck, CircleX, Scale, TrendingDown, TrendingUp } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { TimeChart } from "../components/charts";
 import { Markdown } from "../components/Markdown";
 import { Callout, Card, CardTitle, DataTable, Empty, ErrorState, Kpi, Loading, PageHeader, Segmented, Select, Tabs } from "../components/ui";
@@ -9,6 +9,21 @@ import { useJournal, useJournalDay, type JournalDayRow, type JournalForecastStat
 import { fixed, money, pct, tone } from "../lib/format";
 
 const BASE = "research/forecast_journal/README.md";
+
+/** Switch between the v1 journal (15:00, one model team) and v2 (14:30, two-model vote). */
+export function JournalVersion({ value }: { value: "v1" | "v2" }) {
+  const navigate = useNavigate();
+  return (
+    <Segmented
+      value={value}
+      onChange={(v) => navigate(v === "v1" ? "/journal" : "/journal/v2")}
+      options={[
+        { value: "v1", label: "v1 · 15:00" },
+        { value: "v2", label: "v2 · 14:30" },
+      ]}
+    />
+  );
+}
 
 const REGIME: Record<string, { label: string; cls: string }> = {
   risk_on: { label: "Risk on", cls: "bg-pos-soft text-pos" },
@@ -61,26 +76,54 @@ function Scorecard({ data }: { data: JournalPayload }) {
   );
 }
 
+// Pipeline order: code builds the packet, three analysts read it, the debate reads them, the trader reads all.
 const ROLE_LABEL: Record<string, string> = {
+  packet: "Market packet",
+  market: "Market analyst",
+  news: "News analyst",
+  earnings: "Earnings analyst",
   bull: "Bull case",
   bear: "Bear case",
   bull_rebuttal: "Bull rebuttal",
   bear_rebuttal: "Bear rebuttal",
-  market: "Market analyst",
-  news: "News analyst",
-  earnings: "Earnings analyst",
-  packet: "Market packet",
+  trader: "Trader",
+};
+
+// What each role's prompt contains after the shared header and its own instructions (agents/journal.py:run).
+const ROLE_INPUT: Record<string, string> = {
+  packet: "Built by code (agents/market.py), not a model. Every analyst and the bull and bear get this text verbatim.",
+  market: "Gets the market packet only. No tools.",
+  news: "Gets the market packet and searches the web itself.",
+  earnings: "Gets the market packet and searches the web itself.",
+  bull: "Gets the market packet plus the three analyst reports. No tools. The \"supplied packet\" in its answer means all of that.",
+  bear: "Gets the market packet plus the three analyst reports. No tools. The \"supplied packet\" in its answer means all of that.",
+  bull_rebuttal: "Gets only the bull and bear cases: no packet, no analyst reports.",
+  bear_rebuttal: "Gets only the bull and bear cases: no packet, no analyst reports.",
+  trader: "Gets the risk rules, open positions, market packet, three analyst reports, both cases and both rebuttals. No tools. Answers in a JSON schema.",
 };
 
 function DayView({ day }: { day: string }) {
   const { data, isLoading, error } = useJournalDay(day);
   const [role, setRole] = useState("bear");
+  const [view, setView] = useState<"answer" | "prompt">("answer");
   if (isLoading) return <Loading />;
   if (error || !data) return <ErrorState error={error} />;
   const rec = data.record;
-  const roles = [...Object.keys(ROLE_LABEL).filter((r) => r in data.reports), ...(data.packet ? ["packet"] : [])];
+  const prompts = data.prompts ?? {};
+  const has = (r: string) => (r === "packet" ? !!data.packet : r in data.reports || r in prompts);
+  const roles = Object.keys(ROLE_LABEL).filter(has);
   const shown = roles.includes(role) ? role : roles[0];
-  const text = shown === "packet" ? data.packet ?? "" : data.reports[shown] ?? "";
+  const mode = shown in prompts ? view : "answer";
+  const answer =
+    shown === "packet"
+      ? data.packet ?? ""
+      : shown === "trader"
+        ? rec
+          ? "```json\n" + JSON.stringify(rec.decision, null, 2) + "\n```"
+          : ""
+        : data.reports[shown] ?? "";
+  const text = mode === "prompt" ? prompts[shown] : answer;
+  const m = data.meta[shown];
   const cost = Object.values(data.meta).reduce((a, m) => a + (m.cost_usd ?? 0), 0);
   if (!rec) return <Callout tone="warn">This day's run didn't finish: {Object.keys(data.reports).length} of 7 reports, no decision.</Callout>;
   const d = rec.decision;
@@ -161,17 +204,34 @@ function DayView({ day }: { day: string }) {
 
       <Card>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-[13px] font-semibold tracking-tight text-fg">Reports and debate</h3>
+          <h3 className="text-[13px] font-semibold tracking-tight text-fg">What each role saw and said</h3>
           <div className="hidden sm:block">
             <Segmented size="sm" value={shown} onChange={setRole} options={roles.map((r) => ({ value: r, label: ROLE_LABEL[r] }))} />
           </div>
           <Select className="sm:hidden" value={shown} onChange={setRole} options={roles.map((r) => ({ value: r, label: ROLE_LABEL[r] }))} />
         </div>
-        {data.meta[shown] && (
+        <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <p className="min-w-0 flex-1 text-[13px] text-muted">{ROLE_INPUT[shown]}</p>
+          {shown in prompts && (
+            <Segmented
+              size="sm"
+              value={mode}
+              onChange={setView}
+              options={[
+                { value: "answer", label: "Answer" },
+                { value: "prompt", label: "Prompt it received" },
+              ]}
+            />
+          )}
+        </div>
+        {m && (
           <div className="mb-3 text-[11px] text-faint">
-            {data.meta[shown].model}
-            {data.meta[shown].tools?.length ? ` · tools: ${data.meta[shown].tools.join(", ")}` : " · no tools"}
-            {data.meta[shown].turns ? ` · ${data.meta[shown].turns} turns` : ""}
+            {m.model}
+            {m.effort ? ` (${m.effort})` : ""}
+            {m.tools?.length ? ` · web search${m.web_searches != null ? `: ${m.web_searches} searches` : ""}` : " · no tools"}
+            {m.turns ? ` · ${m.turns} turns` : ""}
+            {m.started && m.finished ? ` · ${m.started.slice(11, 16)}–${m.finished.slice(11, 16)} ET` : ""}
+            {mode === "prompt" && ` · prompt ${Math.round(text.length / 1000)}k characters, verbatim from raw/${shown}.prompt.md`}
           </div>
         )}
         <Markdown text={text} base={BASE} />
@@ -329,9 +389,10 @@ export function JournalPage() {
           </>
         }
         right={
-          data.days.length > 0 && tab === "day" ? (
-            <Select value={day ?? ""} onChange={setDay} options={data.days.map((d) => ({ value: d.date, label: d.date }))} />
-          ) : undefined
+          <>
+            <JournalVersion value="v1" />
+            {data.days.length > 0 && tab === "day" && <Select value={day ?? ""} onChange={setDay} options={data.days.map((d) => ({ value: d.date, label: d.date }))} />}
+          </>
         }
       />
       {!data.days.length ? (

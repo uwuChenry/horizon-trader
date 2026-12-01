@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from horizon_trader import config
-from horizon_trader.dashboard.routes import backtests, journal, live, orb, studies
+from horizon_trader.dashboard.routes import backtests, journal, journal_v2, live, orb, studies
 
 
 def dist_dir() -> Path:
@@ -22,7 +22,7 @@ def dist_dir() -> Path:
 
 def create_app(static: Path | None = None) -> FastAPI:
     app = FastAPI(title="horizon-trader", docs_url="/api/docs", openapi_url="/api/openapi.json")
-    for module in (studies, backtests, live, journal, orb):
+    for module in (studies, backtests, live, journal, journal_v2, orb):
         app.include_router(module.router)
 
     @app.get("/api/health")

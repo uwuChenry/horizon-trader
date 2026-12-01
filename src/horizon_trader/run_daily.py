@@ -198,7 +198,8 @@ def _log_plan(targets: pd.Series, orders: list[Order], last: dict[str, float]) -
 
 
 ALPACA_PREFIXES = ("ALPACA_DAILY_BOOK", "ALPACA_COMPETITION_AI", "ALPACA_MOMENTUM",
-                   "ALPACA_QQQ_NOISE", "ALPACA_ORB")  # fmt: skip
+                   "ALPACA_QQQ_NOISE", "ALPACA_ORB", "ALPACA_JOURNAL_TQQQ",
+                   "ALPACA_JOURNAL_OPTIONS")  # fmt: skip
 
 
 def kill_everything() -> None:

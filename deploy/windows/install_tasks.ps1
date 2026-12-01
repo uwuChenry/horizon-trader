@@ -11,7 +11,9 @@
 #   09:40 Mon-Fri  options_0dte_open   SPY/QQQ 0DTE quotes after the open (options_0dte.ps1)
 #   13:30 Mon-Fri  contest      AI contest trader on its Alpaca paper account
 #   14:30 Mon-Fri  canary       login check + one tiny codex exec call before the journal
+#   14:30 Mon-Fri  journal_v2   gpt-6.2-astra + Claude Opus vote on tomorrow (no orders)
 #   15:00 Mon-Fri  journal      forecast journal (no orders)
+#   15:15 Mon-Fri  journal_trade  Alpaca paper TQQQ + QQQ 1DTE on the v2 vote (2 Alpaca accounts)
 #   15:35 Mon-Fri  options_log  IBKR option-chain snapshot
 #   15:50 Mon-Fri  options_0dte_close  SPY/QQQ 0DTE quotes 10 min before expiry
 #   18:00 Mon-Fri  evening      shadow + Alpaca daily book + contest sync + ORB fills (IBKR)
@@ -40,9 +42,11 @@ $jobs = @(
     @{Name = "contest_watch"; At = "09:40"; Hours = 7},
     @{Name = "contest"; At = "13:30"; Hours = 2},
     @{Name = "canary"; Script = "logins"; Args = "-Canary"; At = "14:30"; Hours = 1},
+    @{Name = "journal_v2"; At = "14:30"; Hours = 2},
     @{Name = "journal"; At = "15:00"},
     @{Name = "options_0dte_open"; Script = "options_0dte"; At = "09:40"; Hours = 1},
     @{Name = "options_log"; At = "15:35"},
+    @{Name = "journal_trade"; At = "15:15"; Hours = 1},
     @{Name = "options_0dte_close"; Script = "options_0dte"; At = "15:50"; Hours = 1},
     @{Name = "evening"; At = "18:00"},
     @{Name = "health"; At = "18:30"; Hours = 1}

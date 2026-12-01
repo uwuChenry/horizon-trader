@@ -41,6 +41,10 @@ NYSE_HOLIDAYS = frozenset(
         "2027-12-24",
     )
 )
+# NYSE 13:00 ET early closes (day after Thanksgiving, Christmas Eve when it's a weekday session).
+EARLY_CLOSES = frozenset(
+    date.fromisoformat(value) for value in ("2026-11-27", "2026-12-24", "2027-11-26")
+)
 JOBS = (
     "morning",
     "scanner",
@@ -53,6 +57,8 @@ JOBS = (
     "contest_watch",
     "options_log",
     "options_0dte",
+    "journal_v2",
+    "journal_trade",
     "evening",
     "llm_monthly",
 )
@@ -85,6 +91,12 @@ def _alpaca_enabled() -> bool:
 
 def _orb_alpaca_enabled() -> bool:
     return os.environ.get("ALPACA_ORB_API_KEY", "").startswith("PK")
+
+
+def _journal_alpaca_enabled() -> bool:
+    """Both journal-trade paper accounts (TQQQ and options) have keys."""
+    return all(os.environ.get(f"ALPACA_JOURNAL_{k}_API_KEY", "").startswith("PK")
+               for k in ("TQQQ", "OPTIONS"))  # fmt: skip
 
 
 def job_steps(job: str, today: date) -> tuple[Step, ...]:
@@ -170,6 +182,27 @@ def job_steps(job: str, today: date) -> tuple[Step, ...]:
                 ("zero_dte",),
                 "options-0dte",
                 timeout=600,  # ~1 min normally; a late snapshot is worth little anyway
+            ),
+        )
+    if job == "journal_v2":  # 14:30: Astra + Claude vote on tomorrow (no orders)
+        return (
+            Step(
+                "journal v2",
+                "horizon_trader.agents.journal_v2",
+                ("run",),
+                "journal-v2",
+                timeout=4200,  # two phases of max-effort calls, each capped at 25 min
+            ),
+        )
+    if job == "journal_trade":  # 15:15: Alpaca paper TQQQ + QQQ 1DTE on the v2 vote
+        return (
+            Step(
+                "journal trade (Alpaca paper)",
+                "horizon_trader.agents.journal_trader",
+                ("run",),
+                "journal-trade",
+                when=_journal_alpaca_enabled,
+                timeout=1200,
             ),
         )
     if job == "evening":
