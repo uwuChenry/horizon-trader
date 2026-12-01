@@ -1,6 +1,6 @@
 # Forecast journal: an LLM analyst team, scored forward
 
-**Status:** built 2026-11-05, first run pending. **No result yet.** Rules:
+**Status:** running daily since 2026-11-05. **No verdict yet** (interim look in the Log). Rules:
 [protocol.md](protocol.md), written before any run.
 
 **Question:** can an LLM team that reasons about the market the way a discretionary trader does
@@ -69,3 +69,4 @@ reports and debate, the book).
 | Date | Notes |
 |---|---|
 | 2026-11-05 | Built and unit-tested with a fake market and a fake Claude; not yet run for real. Switched to GPT-6.1 Sol via Codex before the first run; a real trader-schema call and a web-search call worked. |
+| 2026-11-30 | Interim look, off the protocol's schedule ([interim_edge.py](interim_edge.py), owner's question): QQQ 1-day calls, signed return s x r_QQQ (= the scorecard's `edge`), 15 scored days (11-05 to 11-25), 12 down / 3 up calls. Mean +1.23%/day, t 1.75, hit 67%; always long +0.08%, always short -0.08%, fade today's move +0.30%, follow it -0.30%. QQQ was flat over the period, so it is timing, not the bearish lean (bias part -0.05%/day). A forecaster with the same 12/3 mix placed at random beats it in 2.4% of the 455 arrangements. But it rests on two calls: down before 11-20 (-5.7%) and up before 11-23 (+7.0%); without them +0.45%/day, t 0.85. 15 days of a 3%-a-day tape, chosen for a look because the number looked good; the protocol's primary test (5-day calls) is at t -0.05 on 6 non-overlapping calls, and 1-day calls get no PASS before ~400 days. The dashboard's pooled t 2.25 counts SPY and QQQ as independent; they move together. Promising, not evidence. |
