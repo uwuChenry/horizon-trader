@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "research:diversifiers/st_reversal",
+  "name": "Short-term reversal in large caps, market-neutral (2026-11-24)",
+  "kind": "research",
+  "status": "dead",
+  "verdict": "Weekly reversal in the point-in-time top 200: 26 bps/week gross (t 1.0), net Sharpe 0.22; within-industry 30 bps (t 1.6), Sharpe 0.40 (t 0.9). Uncorrelated with tail beta -1.1, but t < 1 and mostly 2022; the next liquidity tier (ranks 301-600) shows the same 2022-only pattern (negative 2024-26). Monthly reversal loses.",
+  "tags": ["stocks", "reversal", "market-neutral", "diversification"],
+  "updated": "2026-11-24",
+  "start": "2021-12-06",
+  "end": "2026-11-20",
+  "report": "README.md",
+  "include": ["*.md", "*.csv"],
+  "code": ["src/horizon_trader/diversifiers/st_reversal.py", "src/horizon_trader/diversifiers/st_reversal_tier2.py"]
+}

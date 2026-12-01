@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "research:diversifiers/rebalancing_frontrun",
+  "name": "Front-running 60/40 rebalancing, SPY vs IEF (2026-11-24)",
+  "kind": "research",
+  "status": "dead",
+  "verdict": "Harvey-Mazzoleni-Melone signals on SPY/IEF: Sharpe 0.64 gross in the paper's sample (to 2023-03) but -0.99 after it; the implementable next-open version loses 1.8%/yr (Sharpe -0.34) with 41x turnover. Low correlation, no edge.",
+  "tags": ["macro", "etf", "calendar", "diversification"],
+  "updated": "2026-11-24",
+  "start": "2002-08-01",
+  "end": "2026-11-23",
+  "report": "README.md",
+  "include": ["*.md", "*.csv"],
+  "code": ["src/horizon_trader/diversifiers/rebalancing.py"]
+}

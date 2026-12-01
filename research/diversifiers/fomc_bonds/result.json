@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "id": "research:diversifiers/fomc_bonds",
+  "name": "Treasuries held only around FOMC meetings (2026-11-24)",
+  "kind": "research",
+  "status": "candidate",
+  "verdict": "IEF over the 3 sessions around scheduled FOMC statements: +19.2 bps per window 2002-19 (t 2.6) and +20.8 bps out of sample 2020-26 (t 1.8); uncorrelated. Failed D1 as registered; re-scored 2026-11-24 it passes every rule (t 2.35, lifts the book 0.81/0.65 -> 0.98/0.75) and the owner promoted it to candidate over the re-score's cap. 2025-26 windows are flat (+1.1 bps); forward test from 2026-12-07.",
+  "tags": [
+    "bonds",
+    "calendar",
+    "fomc",
+    "diversification"
+  ],
+  "updated": "2026-11-24",
+  "start": "2002-08-01",
+  "end": "2026-11-23",
+  "report": "README.md",
+  "include": [
+    "*.md",
+    "*.csv"
+  ],
+  "code": [
+    "src/horizon_trader/diversifiers/fomc_bonds.py"
+  ]
+}

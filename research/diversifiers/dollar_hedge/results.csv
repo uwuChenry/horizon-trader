@@ -1,0 +1,3 @@
+book,from,Sharpe unhedged,Sharpe hedged,h1 un/hedged,h2 un/hedged,CAGR un/hedged,vol un/hedged,maxDD un/hedged,beta<0 share,mean h,pass1,pass2,pass3
+book,2008-07-31,0.7587723355600607,0.827360187681444,0.90/0.90,0.63/0.77,8.1%/8.4%,8.9%/8.5%,-12.0%/-11.4%,0.8868778280542986,0.3663146035671504,False,True,True
+book_live,2008-07-31,0.670089812869863,0.7383457769803895,0.86/0.87,0.50/0.62,6.7%/7.0%,8.0%/7.7%,-11.2%/-11.4%,0.832579185520362,0.2943059266919359,True,True,True

@@ -1,0 +1,7 @@
+month-end window sessions, P     : n  57  mean  +22.4 bps  t  4.44
+month-end window sessions, not P : n 525  mean   +7.7 bps  t  4.62
+last session of month, P         : n  43  mean  +23.0 bps  t  3.73
+last session of month, not P     : n 248  mean   +8.7 bps  t  3.60
+2002 2012 ME&P n  27  mean  +32.3 bps  t  4.19 | ME&~P n 223  mean  +12.0 bps  t  4.14
+2013 2023 ME&P n  25  mean  +15.8 bps  t  2.26 | ME&~P n 239  mean   +2.7 bps  t  1.21
+2024 2026 ME&P n   5  mean   +2.0 bps  t  0.14 | ME&~P n  63  mean  +11.9 bps  t  2.81

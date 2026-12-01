@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "research:diversifiers/etf_benchmark",
+  "name": "Off-the-shelf diversifier ETFs against the book (2026-11-24)",
+  "kind": "research",
+  "status": "dead",
+  "verdict": "None of 10 funds passes: managed futures, anti-beta and tail hedges earned ~0 or less, DBMF is 0.4 correlated with the book. UUP (dollar) has no edge (t 0.6) but -0.3 correlation, lifting the book's Sharpe 0.73 -> 0.88: a hedge, not an edge.",
+  "tags": ["portfolio", "etf", "diversification"],
+  "updated": "2026-11-24",
+  "start": "2007-03-01",
+  "end": "2026-11-23",
+  "report": "README.md",
+  "include": ["*.md", "*.csv"],
+  "code": ["src/horizon_trader/diversifiers/etf_benchmark.py", "src/horizon_trader/diversifiers/evaluate.py"]
+}

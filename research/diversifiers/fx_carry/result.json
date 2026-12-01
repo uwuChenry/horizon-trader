@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "research:diversifiers/fx_carry",
+  "name": "G10 currency carry with CurrencyShares ETFs (2026-11-24)",
+  "kind": "research",
+  "status": "dead",
+  "verdict": "Long the 2 highest-yield / short the 2 lowest-yield currency ETFs (by their own payout yield): -1.2%/yr since 2008 (Sharpe -0.24), -28% in 2008, 0.59 correlated with SPY and 0.30 with the book. Risk-on, no premium.",
+  "tags": ["currencies", "carry", "etf", "diversification"],
+  "updated": "2026-11-24",
+  "start": "2008-03-03",
+  "end": "2026-11-23",
+  "report": "README.md",
+  "include": ["*.md", "*.csv"],
+  "code": ["src/horizon_trader/diversifiers/fx_carry.py"]
+}

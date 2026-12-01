@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "research:diversifiers/vix_carry",
+  "name": "Short VIX futures carry with a term-structure filter (2026-11-24)",
+  "kind": "research",
+  "status": "dead",
+  "verdict": "SVXY held only in VIX contango: 17.1%/yr, Sharpe 0.55 (t 2.1), positive both halves, but 0.54 correlated with the book with tail beta 2.7 and -32% on 2018-02-05: equity crash risk, not a diversifier.",
+  "tags": ["volatility", "etf", "carry", "diversification"],
+  "updated": "2026-11-24",
+  "start": "2011-10-10",
+  "end": "2026-11-23",
+  "report": "README.md",
+  "include": ["*.md", "*.csv"],
+  "code": ["src/horizon_trader/diversifiers/vix_carry.py"]
+}

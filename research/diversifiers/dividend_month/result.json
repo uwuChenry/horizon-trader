@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "research:diversifiers/dividend_month",
+  "name": "The dividend-month premium, market-neutral (2026-11-24)",
+  "kind": "research",
+  "status": "dead",
+  "verdict": "Predicted dividend months are 93% accurate, but long predicted payers / short the rest of the top 200 loses 1.1%/yr (Sharpe -0.71) and is really value-minus-growth (corr QQQ -0.52); a post hoc payers-vs-payers spread is -11 bps/month (t -0.6). No premium in 2022-26.",
+  "tags": ["stocks", "events", "dividends", "diversification"],
+  "updated": "2026-11-24",
+  "start": "2022-01-03",
+  "end": "2026-11-20",
+  "report": "README.md",
+  "include": ["*.md", "*.csv"],
+  "code": ["src/horizon_trader/diversifiers/dividend_month.py"]
+}

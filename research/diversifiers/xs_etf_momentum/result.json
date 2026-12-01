@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "research:diversifiers/xs_etf_momentum",
+  "name": "Market-neutral momentum across sector and country ETFs (2026-11-24)",
+  "kind": "research",
+  "status": "dead",
+  "verdict": "Dollar-neutral 12-1 momentum (long top third, short bottom third): sector SPDRs -1.9%/yr since 2000 (Sharpe -0.12), country ETFs -5.1%/yr since 1997 (Sharpe -0.53, t -2.3); 0.5 correlated with winners momentum and crashed in 2009.",
+  "tags": ["etf", "momentum", "market-neutral", "diversification"],
+  "updated": "2026-11-24",
+  "start": "1997-04-01",
+  "end": "2026-11-23",
+  "report": "README.md",
+  "include": ["*.md", "*.csv"],
+  "code": ["src/horizon_trader/diversifiers/xs_etf_momentum.py"]
+}

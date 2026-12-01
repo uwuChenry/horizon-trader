@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "research:diversifiers/earnings_premium",
+  "name": "Earnings announcement premium, SPY-hedged (2026-11-24)",
+  "kind": "research",
+  "status": "dead",
+  "verdict": "No premium in the point-in-time top 200, 2021-26: predicted-date windows (52-week rule, 70% accurate) average -0.08% vs SPY (t -0.69), E1 Sharpe -0.32, Frazzini-Lamont monthly -0.41; even actual 8-K dates lose 17.6%/yr.",
+  "tags": ["stocks", "events", "earnings", "diversification"],
+  "updated": "2026-11-24",
+  "start": "2021-12-15",
+  "end": "2026-11-20",
+  "report": "README.md",
+  "include": ["*.md", "*.csv"],
+  "code": ["src/horizon_trader/diversifiers/earnings_premium.py"]
+}

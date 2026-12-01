@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "research:diversifiers/treasury_auctions",
+  "name": "The Treasury auction cycle in IEF and TLT (2026-11-24)",
+  "kind": "research",
+  "status": "dead",
+  "verdict": "Lou-Yan-Zhang auction cycle: TLT's post-minus-pre 30-year auction gap went 97 bps (2009-13, t 2.5) -> 46 (2014-19) -> 8 (2020-26); the long/short timing rule makes Sharpe 0.10 net (0.41 then -0.15 by half). Uncorrelated but faded.",
+  "tags": ["bonds", "calendar", "etf", "diversification"],
+  "updated": "2026-11-24",
+  "start": "2002-08-01",
+  "end": "2026-11-05",
+  "report": "README.md",
+  "include": ["*.md", "*.csv"],
+  "code": ["src/horizon_trader/diversifiers/treasury_auctions.py"]
+}

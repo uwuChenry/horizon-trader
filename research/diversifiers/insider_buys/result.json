@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "research:diversifiers/insider_buys",
+  "name": "Insider open-market purchases, SPY-hedged (2026-11-24)",
+  "kind": "research",
+  "status": "dead",
+  "verdict": "66,871 Form 4 purchases 2021-26: cluster buys in the 500 most liquid stocks return -0.58% vs SPY over 21 sessions (t -0.73, Sharpe -0.21); officer/director buys >= $100k +0.23% (t 0.54); the top-200 cluster version (96 events) is noise.",
+  "tags": ["stocks", "events", "insiders", "diversification"],
+  "updated": "2026-11-24",
+  "start": "2021-11-15",
+  "end": "2026-11-20",
+  "report": "README.md",
+  "include": ["*.md", "*.csv"],
+  "code": ["src/horizon_trader/diversifiers/insider_buys.py"]
+}

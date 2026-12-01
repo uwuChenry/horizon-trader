@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "research:diversifiers/dollar_hedge",
+  "name": "Hedging the book's dollar exposure with UUP (2026-11-24)",
+  "kind": "research",
+  "status": "inconclusive",
+  "verdict": "The book's dollar beta is negative 83-89% of months; a monthly -beta UUP hedge lifts Sharpe 0.76 -> 0.83 (V3) and 0.67 -> 0.74 (live) with lower vol, all of it in 2017-26. Fails the pre-registered both-halves test by 0.003 (V3 2008-17: 0.904 -> 0.901).",
+  "tags": ["portfolio", "currencies", "hedge", "diversification"],
+  "updated": "2026-11-24",
+  "start": "2008-07-31",
+  "end": "2026-11-23",
+  "report": "README.md",
+  "include": ["*.md", "*.csv"],
+  "code": ["src/horizon_trader/diversifiers/dollar_hedge.py"]
+}

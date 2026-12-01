@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "id": "research:diversifiers/refunding_bonds",
+  "name": "Treasuries before Treasury refunding announcements (2026-11-24)",
+  "kind": "research",
+  "status": "dead",
+  "verdict": "Wang & Zhao's pre-refunding gain replicates in IEF (+15.7 bps on the session before the borrowing estimates, 2002-23, t 3.7; +9.5 bps 2024-26), but 57 of 97 such sessions are month-end sessions the Treasury calendar already holds; the 40 new ones earn +4.2 bps (t 0.75), so it adds nothing (calendar Sharpe 0.86 -> 0.84).",
+  "tags": [
+    "bonds",
+    "calendar",
+    "announcement",
+    "diversification"
+  ],
+  "updated": "2026-11-24",
+  "start": "2002-08-01",
+  "end": "2026-11-23",
+  "report": "README.md",
+  "include": [
+    "*.md",
+    "*.csv",
+    "*.txt"
+  ],
+  "code": [
+    "src/horizon_trader/diversifiers/refunding_bonds.py",
+    "research/diversifiers/refunding_bonds/scrape_dates.py"
+  ]
+}

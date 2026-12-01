@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "research:diversifiers/fx_month_end",
+  "name": "Month-end dollar flows from equity hedge rebalancing (2026-11-24)",
+  "kind": "research",
+  "status": "dead",
+  "verdict": "UUP held against the month's SPY-minus-EFA performance over the last 2 sessions (Melvin-Prins hedge rebalancing): -11.7 bps/month in 2008-14 (wrong sign), -0.2 bps from 2015, same as a placebo; Sharpe -0.64. No effect at daily closes.",
+  "tags": ["currencies", "calendar", "flows", "diversification"],
+  "updated": "2026-11-24",
+  "start": "2008-01-01",
+  "end": "2026-11-23",
+  "report": "README.md",
+  "include": ["*.md", "*.csv"],
+  "code": ["src/horizon_trader/diversifiers/fx_month_end.py"]
+}

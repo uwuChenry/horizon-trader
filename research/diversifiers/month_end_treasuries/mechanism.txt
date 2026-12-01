@@ -1,0 +1,6 @@
+IEF  from 2002-08-01 | 2002-2018: +19.8 bps (t 5.14) vs placebo +11.2 | 2019-2026: +15.3 bps (t 2.67) vs placebo  -0.3
+AGG  from 2003-09-29 | 2002-2018: +12.7 bps (t 5.81) vs placebo  +5.2 | 2019-2026: +10.2 bps (t 2.56) vs placebo  +0.6
+BND  from 2007-04-10 | 2002-2018: +13.5 bps (t 4.97) vs placebo  +7.0 | 2019-2026: +11.2 bps (t 2.80) vs placebo  +0.3
+LQD  from 2002-08-01 | 2002-2018: +18.9 bps (t 5.23) vs placebo  +3.6 | 2019-2026: +14.8 bps (t 2.63) vs placebo  +0.7
+TIP  from 2003-12-05 | 2002-2018: +20.4 bps (t 5.15) vs placebo  +6.1 | 2019-2026:  +8.7 bps (t 1.46) vs placebo  -3.4
+SHY  from 2002-08-01 | 2002-2018:  +5.7 bps (t 7.59) vs placebo  +3.0 | 2019-2026:  +6.1 bps (t 4.51) vs placebo  +0.7

@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "research:diversifiers/nfp_bonds",
+  "name": "Treasuries on jobs-report days (2026-11-24)",
+  "kind": "research",
+  "status": "dead",
+  "verdict": "IEF on the 226 Employment Situation release days 2008-26: -0.9 bps (2008-16) and -8.0 bps (2017-26), no better than placebo days; sleeve Sharpe -0.60. No generic macro-announcement premium in bonds; the FOMC window effect is Fed-specific.",
+  "tags": ["bonds", "calendar", "macro", "diversification"],
+  "updated": "2026-11-24",
+  "start": "2008-01-04",
+  "end": "2026-11-23",
+  "report": "README.md",
+  "include": ["*.md", "*.csv"],
+  "code": ["src/horizon_trader/diversifiers/nfp_bonds.py"]
+}

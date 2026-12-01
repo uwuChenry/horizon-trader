@@ -1,0 +1,5 @@
+quarter-end months 2002-2018:  66 months, +16.7 bps (t 2.88) vs placebo  +9.7
+quarter-end months 2019-2026:  31 months, +11.2 bps (t 1.18) vs placebo  +9.3
+other months       2002-2018: 131 months, +21.4 bps (t 4.26) vs placebo +12.0
+other months       2019-2026:  63 months, +17.3 bps (t 2.40) vs placebo  -5.0
+split 2019-2026: session T-1 +6.5 bps, session T +8.7 bps

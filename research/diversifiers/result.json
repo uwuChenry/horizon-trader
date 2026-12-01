@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "id": "research:diversifiers",
+  "name": "Diversifiers: strategies uncorrelated with the book (started 2026-11-24, ongoing)",
+  "kind": "research",
+  "status": "candidate",
+  "verdict": "23 studies vs the book. Candidates: IEF in each month's last 2 sessions (+15 bps/month out of sample, t 2.7, corr 0.02) and IEF around FOMC statements (+21 bps/window OOS; owner-promoted after the re-score). Leads: a UUP dollar hedge, BTC trend. Together with the hedge they lift the book 0.76 -> 1.02 (2008-26, both halves). Published equity/ETF anomalies decayed and are dead.",
+  "tags": [
+    "portfolio",
+    "diversification",
+    "survey"
+  ],
+  "updated": "2026-11-24",
+  "start": "2002-08-01",
+  "end": "2026-11-23",
+  "report": "README.md",
+  "include": [
+    "*.md",
+    "*.csv"
+  ],
+  "code": [
+    "src/horizon_trader/diversifiers/streams.py",
+    "src/horizon_trader/diversifiers/evaluate.py",
+    "src/horizon_trader/diversifiers/sim.py",
+    "src/horizon_trader/diversifiers/combined.py",
+    "tests/test_diversifiers.py"
+  ]
+}

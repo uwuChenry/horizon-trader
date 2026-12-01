@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "research:diversifiers/crypto_trend",
+  "name": "Crypto trend (BTC, ETH) as a diversifier (2026-11-24)",
+  "kind": "research",
+  "status": "inconclusive",
+  "verdict": "BTC trend (MA ensemble) passes: Sharpe 1.30 (t 4.4), corr 0.11, but decays 2.41 -> 1.43 -> 0.68 -> 0.29 by block. The paper's exact Donchian Combo replicates its 1.58 headline yet fails D1 (2020-26 Sharpe -0.01), and both lose after the paper's sample (2025-03+). Downgraded to inconclusive.",
+  "tags": ["crypto", "trend", "diversification"],
+  "updated": "2026-11-24",
+  "start": "2014-09-17",
+  "end": "2026-11-23",
+  "report": "README.md",
+  "include": ["*.md", "*.csv"],
+  "code": ["src/horizon_trader/diversifiers/crypto_trend.py", "src/horizon_trader/diversifiers/crypto_donchian.py", "src/horizon_trader/diversifiers/evaluate.py"]
+}

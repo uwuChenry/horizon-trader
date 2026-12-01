@@ -1,0 +1,10 @@
+IEF per-window mean (bps), t, hit, by block; placebo = same windows 2 weeks later
+  2002-2006: n  36 mean   +4.6 t  0.35 hit 44% | placebo   +6.3 (t  0.84)
+  2007-2010: n  32 mean  +42.1 t  2.20 hit 66% | placebo  +11.9 (t  1.04)
+  2011-2014: n  32 mean   +7.9 t  0.42 hit 47% | placebo   -9.6 (t -0.69)
+  2015-2019: n  40 mean  +23.0 t  2.52 hit 72% | placebo  +15.0 (t  1.71)
+  2020-2022: n  23 mean   +4.4 t  0.27 hit 43% | placebo   -2.6 (t -0.17)
+  2023-2026: n  31 mean  +33.0 t  1.97 hit 61% | placebo   -4.7 (t -0.36)
+  all ex-2008/09: n 178 mean +16.3 t 2.65; median all +18.9 bps
+  without the 10 largest |moves|: mean +14.1 bps (t 2.64)
+  placebo all: mean +3.6 bps (t 0.78)

@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "research:diversifiers/tug_of_war",
+  "name": "Overnight persistence and intraday reversal in large caps (2026-11-24)",
+  "kind": "research",
+  "status": "dead",
+  "verdict": "Auction-to-auction tug of war in the point-in-time top 200: +4.4 bps/day gross (t 0.88), negative in 2022; 8x daily turnover makes it -14.8%/yr net at 1 bp per fill (Sharpe 0.15 even at zero slippage). Uncorrelated but no edge.",
+  "tags": ["stocks", "intraday", "overnight", "diversification"],
+  "updated": "2026-11-24",
+  "start": "2021-12-16",
+  "end": "2026-11-20",
+  "report": "README.md",
+  "include": ["*.md", "*.csv"],
+  "code": ["src/horizon_trader/diversifiers/tug_of_war.py"]
+}

@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "id": "research:diversifiers/rescore",
+  "name": "Re-scoring every diversifier study under the corrected rules (2026-11-24)",
+  "kind": "research",
+  "status": "reference",
+  "verdict": "44 variants re-scored with financing in D1 and D3 and one-sided D2: the FOMC window now passes every rule (t 2.35; capped at inconclusive by the rules, promoted to candidate by the owner), weekly reversal stays dead, month-end Treasuries stays a candidate (D3 0.81/0.65 -> 1.12/0.72).",
+  "tags": [
+    "methodology",
+    "diversification"
+  ],
+  "updated": "2026-11-24",
+  "start": "2002-08-01",
+  "end": "2026-11-23",
+  "report": "README.md",
+  "include": [
+    "*.md",
+    "*.csv"
+  ],
+  "code": [
+    "src/horizon_trader/diversifiers/rescore.py",
+    "src/horizon_trader/diversifiers/evaluate.py"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "research:diversifiers/ear_drift",
+  "name": "Post-earnings drift by announcement return, market-neutral (2026-11-24)",
+  "kind": "research",
+  "status": "dead",
+  "verdict": "3,887 top-200 earnings events 2021-26: the strongest 2-day reactions return +0.11% vs SPY over the next 20 sessions, the weakest +0.10% (both t < 0.4); the market-neutral book loses 9.5%/yr (Sharpe -0.54). No drift in large caps.",
+  "tags": ["stocks", "events", "earnings", "diversification"],
+  "updated": "2026-11-24",
+  "start": "2022-01-01",
+  "end": "2026-11-20",
+  "report": "README.md",
+  "include": ["*.md", "*.csv"],
+  "code": ["src/horizon_trader/diversifiers/ear_drift.py"]
+}

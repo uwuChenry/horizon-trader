@@ -1,0 +1,9 @@
+GLD 2002-2019: n 121 window +21.3 bps (t 0.85) | placebo +28.5 | predicted sign +: yes, beats placebo: no
+GLD 2020-2026: n 54 window +12.6 bps (t 0.44) | placebo +17.2 | predicted sign +: yes, beats placebo: no
+  -> GLD: does not confirm
+UUP 2002-2019: n 103 window -10.2 bps (t -0.88) | placebo +3.0 | predicted sign -: yes, beats placebo: yes
+UUP 2020-2026: n 54 window -1.6 bps (t -0.13) | placebo +2.3 | predicted sign -: yes, beats placebo: yes
+  -> UUP: CONFIRMS
+IEF 2002-2019: n 140 window +19.2 bps (t 2.56) | placebo +6.4 | predicted sign +: yes, beats placebo: yes
+IEF 2020-2026: n 54 window +20.8 bps (t 1.75) | placebo -3.8 | predicted sign +: yes, beats placebo: yes
+  -> IEF: CONFIRMS

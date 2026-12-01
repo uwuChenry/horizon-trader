@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "research:diversifiers/overnight_assets",
+  "name": "Overnight-only holding of gold and Treasury ETFs (2026-11-24)",
+  "kind": "research",
+  "status": "dead",
+  "verdict": "GLD earned all its return overnight since 2004 (+10.8%/yr close-to-open vs 0.0% intraday, both halves), but the daily close-to-open round trip at 1 bp per fill costs ~5%/yr: Sharpe 0.31 (0.69 before costs), below buy-and-hold. Treasuries show no overnight effect.",
+  "tags": ["gold", "bonds", "overnight", "etf", "diversification"],
+  "updated": "2026-11-24",
+  "start": "2002-07-31",
+  "end": "2026-11-23",
+  "report": "README.md",
+  "include": ["*.md", "*.csv"],
+  "code": ["src/horizon_trader/diversifiers/overnight_assets.py"]
+}

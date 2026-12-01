@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "id": "research:diversifiers/month_end_treasuries",
+  "name": "End-of-month Treasury returns (2026-11-24)",
+  "kind": "research",
+  "status": "candidate",
+  "verdict": "IEF held over each month's last 2 sessions (index-rebalancing demand, Hartley-Schwarz): +27/+12/+15 bps per month in 2002-10/2011-18/2019-26 (out-of-sample t 2.7, placebo -0.3); corr 0.02 with the book, lifts it 0.81/0.65 -> 1.15/0.80. Passes D1-D3 (t 2.7), but needs fills under ~3 bps.",
+  "tags": [
+    "bonds",
+    "calendar",
+    "flows",
+    "diversification"
+  ],
+  "updated": "2026-11-24",
+  "start": "2002-08-01",
+  "end": "2026-11-23",
+  "report": "README.md",
+  "include": [
+    "*.md",
+    "*.csv"
+  ],
+  "code": [
+    "src/horizon_trader/diversifiers/month_end_treasuries.py",
+    "src/horizon_trader/diversifiers/treasury_calendar.py"
+  ]
+}
