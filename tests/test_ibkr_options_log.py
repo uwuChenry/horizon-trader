@@ -1,7 +1,7 @@
 """Option-chain logger: expiry/strike selection and a capture against a fake IB."""
 
 import json
-from datetime import date
+from datetime import date, datetime
 from types import SimpleNamespace
 
 import pandas as pd
@@ -301,3 +301,77 @@ def test_partial_chain_alerts_and_a_rerun_replaces_it_only_with_more(tmp_path, m
 
 
 # ---------- 0DTE snapshot ----------
+
+
+def test_zero_dte_strikes_and_slot():
+    strikes = [float(k) for k in range(90, 111)]
+    assert L.zero_dte_strikes(strikes, 100.0, 0.03) == [97, 98, 99, 100, 101, 102, 103]
+    assert L.slot_for(datetime(2026, 11, 6, 9, 40, tzinfo=L.NY)) == "open"
+    assert L.slot_for(datetime(2026, 11, 6, 15, 50, tzinfo=L.NY)) == "close"
+
+
+def _zero_settings(monkeypatch, tmp_path, band=0.02):
+    monkeypatch.setenv("HT_DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(L, "settings", lambda: {"zero_dte": {"underlyings": ["SPY"], "band": band}})
+
+
+def test_zero_dte_captures_todays_expiry_per_slot(tmp_path, monkeypatch):
+    _zero_settings(monkeypatch, tmp_path)
+    ib = FakeIB()
+    day = date(2026, 11, 6)  # FakeIB lists 20261106
+    m = L.capture_zero_dte(day, slot="open", ib=ib)
+    assert ib.types == [1] and ib.lines == 0 and ib.max_lines <= L.ZERO_CHUNK
+    folder = tmp_path / "ibkr" / "options" / "0dte" / "2026-11-06"
+    df = pd.read_parquet(folder / "open_SPY.parquet")
+    assert set(df["expiry"]) == {"20261106"} and sorted(df["strike"].unique()) == [
+        98,
+        99,
+        100,
+        101,
+        102,
+    ]
+    assert len(df) == 10 and m["slots"]["open"]["SPY"]["quoted"] == 10
+    # the daily chain check doesn't mistake the 0dte folder for a day
+    assert L.check().empty
+    # a second slot the same day goes to its own file; a rerun of a done slot is skipped
+    m = L.capture_zero_dte(day, slot="close", ib=FakeIB())
+    assert (folder / "close_SPY.parquet").exists() and set(m["slots"]) == {"open", "close"}
+    again = L.capture_zero_dte(day, slot="open", ib=NoDataIB())
+    assert again["slots"]["open"]["SPY"]["quoted"] == 10
+
+
+def test_zero_dte_without_a_same_day_expiry_records_an_error(tmp_path, monkeypatch):
+    _zero_settings(monkeypatch, tmp_path)
+    m = L.capture_zero_dte(date(2026, 11, 5), slot="open", ib=FakeIB())  # no 20261105 listed
+    meta = m["slots"]["open"]["SPY"]
+    assert "no same-day expiry 20261105" in meta["error"] and not meta.get("quoted")
+    assert not (tmp_path / "ibkr" / "options" / "0dte" / "2026-11-05" / "open_SPY.parquet").exists()
+
+
+def test_zero_dte_counts_asks_without_bids_as_quoted():
+    df = pd.DataFrame({"bid": [None, 0.05, None], "ask": [0.01, 0.06, None]})
+    assert L._zero_quoted(df) == 2
+
+
+def test_zero_dte_main_exits_1_when_a_snapshot_is_missing(tmp_path, monkeypatch, capsys):
+    _zero_settings(monkeypatch, tmp_path)
+    monkeypatch.setattr(
+        L,
+        "capture_zero_dte",
+        lambda **k: {
+            "slots": {
+                "open": {
+                    "SPY": {"error": "no IBKR connection"},
+                    "QQQ": {"quoted": 90, "contracts": 100},
+                }
+            }
+        },
+    )
+    try:
+        L.zero_dte_main("open", None)
+    except SystemExit as exc:
+        assert exc.code == 1
+    else:
+        raise AssertionError("expected exit 1")
+    out = capsys.readouterr().out
+    assert "1/2 0DTE open snapshots" in out and "SPY: no IBKR connection" in out

@@ -7,3 +7,8 @@ monthlies: 2         # plus the next N standard monthly expiries (third Friday) 
 band: 0.15           # strikes within +-15% of the underlying price ...
 grid_step: 0.01      # ... sampled at every 1% of moneyness (nearest listed strike) ...
 dense_band: 0.03     # ... plus every listed strike within +-3%
+# 0DTE snapshot (`ibkr_options_log zero_dte`, ops job options_0dte at 09:40 and 15:50 ET):
+# today's expiry only, every listed strike within +-band, for research/short_dte_spreads.
+zero_dte:
+  underlyings: [SPY, QQQ]
+  band: 0.04

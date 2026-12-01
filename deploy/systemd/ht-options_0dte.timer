@@ -1,0 +1,13 @@
+[Unit]
+Description=horizon-trader 0DTE snapshots (SPY/QQQ, after the open and before expiry)
+
+[Timer]
+OnCalendar=Mon..Fri 09:40 America/New_York
+OnCalendar=Mon..Fri 15:50 America/New_York
+Unit=ht-job@options_0dte.service
+# A late snapshot is a different moment: never catch up.
+Persistent=false
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

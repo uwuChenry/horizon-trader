@@ -36,6 +36,7 @@ LOG_SUFFIXES = {
     "contest": ["contest"],
     "contest_watch": ["contest-watch"],
     "options_log": ["options"],
+    "options_0dte": ["options-0dte"],
     "evening": ["evening", "contest", "orb"],
     "llm_monthly": ["llm-fundamentals"],
 }
@@ -224,6 +225,12 @@ def health(today: date | None = None, gateway=None) -> list[dict]:
     )
     chains = [d for d in (data / "ibkr" / "options").glob("????-??-??") if any(d.glob("*.parquet"))]
     out.append(check("IBKR option-chain log", _latest_stem(chains), today, 1, "chain snapshot"))
+    zero = data / "ibkr" / "options" / "0dte"
+    if zero.exists():  # both slots (09:40 open, 15:50 close) stored for a day
+        both = [d for d in zero.glob("????-??-??")
+                if any(d.glob("open_*.parquet")) and any(d.glob("close_*.parquet"))]  # fmt: skip
+        out.append(check("IBKR 0DTE snapshots (09:40/15:50)", _latest_stem(both), today, 1,
+                         "day with both 0DTE snapshots"))  # fmt: skip
     out.extend(flat_ledgers(data))
     out.append(failed_steps(data, today))
     out.append(watchdog(data, today))

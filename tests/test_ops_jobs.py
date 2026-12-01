@@ -62,6 +62,9 @@ EXPECTED = {
     "options_log": [
         ("run", "datasources.ibkr_options_log", ["capture"], "options"),
     ],
+    "options_0dte": [
+        ("run", "datasources.ibkr_options_log", ["zero_dte"], "options-0dte"),
+    ],
     "evening": [
         ("run", "run_daily", ["--mode", "shadow"], "evening"),
         ("run", "run_daily", ["--mode", "alpaca"], "evening"),

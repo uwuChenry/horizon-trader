@@ -2,6 +2,11 @@
 
     uv run python -m horizon_trader.datasources.ibkr_options_log capture [--only SPY QQQ]
     uv run python -m horizon_trader.datasources.ibkr_options_log check     # coverage per day
+    uv run python -m horizon_trader.datasources.ibkr_options_log zero_dte [--slot open|close]
+
+zero_dte (scheduled 09:40 and 15:50 ET): today's expiry for SPY/QQQ (config `zero_dte:`), every
+listed strike within +-4%, into data/ibkr/options/0dte/<date>/<slot>_<SYM>.parquet. It measures
+what 0DTE options really cost at the open and near the close (research/short_dte_spreads).
 
 IBKR serves no history for expired options, so a chain not captured on a day is lost for good.
 Run during market hours (scheduled weekdays 15:40 ET): single-stock options stop at 16:00.
@@ -49,6 +54,11 @@ WAIT = 12.0  # at most this many seconds per batch ...
 SETTLE = 2.0  # ... and stop once no new quote or greeks arrived for this long
 THIN = 0.7  # an IBKR capture quoting less than this share of its contracts alerts and is retried
 GENERIC_TICKS = "100,101"  # option volume, open interest
+# 0DTE capture (`zero_dte`, scheduled 09:40 and 15:50 ET): its own client id, and smaller batches
+# because at 09:40 the observer's 60 stock lines, ORB and the contest watch are all streaming.
+ZERO_CLIENT_ID = 36
+ZERO_CHUNK = 40
+ZERO_DEFAULTS = {"underlyings": ["SPY", "QQQ"], "band": 0.04}
 
 
 def settings() -> dict:
@@ -340,6 +350,137 @@ def capture(day: date | None = None, only: list[str] | None = None, ib=None, yah
     return manifest
 
 
+# ---------- 0DTE: same-day expiry at the open and near the close ----------
+
+
+def zero_dte_dir(day: str) -> Path:
+    """Inside data/ibkr/options so it syncs with it; not a ????-??-?? folder, so the daily
+    chain checks (check(), ops.health) don't count it."""
+    return config.data_dir() / "ibkr" / "options" / "0dte" / day
+
+
+def zero_dte_settings() -> dict:
+    return {**ZERO_DEFAULTS, **(settings().get("zero_dte") or {})}
+
+
+def slot_for(now: datetime) -> str:
+    """'open' for the morning run (09:40), 'close' for the afternoon one (15:50)."""
+    return "open" if now.hour < 12 else "close"
+
+
+def zero_dte_strikes(strikes: list[float], spot: float, band: float) -> list[float]:
+    """Every listed strike within +-band of spot (0DTE pricing needs the whole near curve)."""
+    return sorted(k for k in set(strikes) if abs(k / spot - 1) <= band + 1e-9)  # inclusive
+
+
+def _zero_quoted(df: pd.DataFrame) -> int:
+    """Rows with an ask. A far out-of-the-money 0DTE near the close may show no bid at all,
+    which is still a price (worthless), so the bid isn't required here."""
+    return int(df["ask"].notna().sum()) if len(df) else 0
+
+
+def capture_zero_dte_one(ib, symbol: str, today: date, band: float) -> tuple[pd.DataFrame, dict]:
+    from ib_async import Option, Stock
+
+    stock = Stock(symbol, "SMART", "USD")
+    if not ib.qualifyContracts(stock) or not stock.conId:
+        return pd.DataFrame(), {"error": "could not qualify the underlying"}
+    spot = spot_price(ib, stock)
+    if not spot:
+        return pd.DataFrame(), {"error": "no live underlying price (market closed or no data)"}
+    expirations, strikes = chain_params(ib, stock)
+    code = today.strftime("%Y%m%d")
+    if code not in expirations:
+        return pd.DataFrame(), {"spot": spot, "error": f"no same-day expiry {code} listed"}
+    picked = zero_dte_strikes(strikes, spot, band)
+    candidates = [Option(symbol, code, k, r, "SMART", currency="USD", multiplier="100",
+                         tradingClass=symbol)
+                  for k in picked for r in ("C", "P")]  # fmt: skip
+    contracts = []
+    for i in range(0, len(candidates), 50):
+        contracts += [c for c in ib.qualifyContracts(*candidates[i : i + 50]) if c and c.conId]
+    captured = datetime.now(UTC).isoformat(timespec="seconds")
+    rows = []
+    for i in range(0, len(contracts), ZERO_CHUNK):
+        batch = snapshot_rows(ib, contracts[i : i + ZERO_CHUNK], captured)
+        rows += batch
+        if i == 0 and all(r["bid"] is None and r["ask"] is None for r in batch):
+            break  # no data at all (error 10197)
+    df = pd.DataFrame(rows)
+    if len(df):
+        df["spot"] = spot
+        df["source"] = "ibkr"
+    meta = {"spot": spot, "expiry": code, "strikes": len(picked), "contracts": len(contracts),
+            "quoted": _zero_quoted(df), "captured_utc": captured, "source": "ibkr"}  # fmt: skip
+    return df, meta
+
+
+def capture_zero_dte(
+    day: date | None = None,
+    slot: str | None = None,
+    only: list[str] | None = None,
+    ib=None,
+    now: datetime | None = None,
+) -> dict:
+    """Snapshot today's expiry for the 0DTE underlyings into <slot>_<SYM>.parquet. No Yahoo
+    fallback: a 15-minute-delayed quote is useless for a timed snapshot. A slot already
+    captured is skipped unless it was thin (then a rerun replaces it only with more quotes)."""
+    now = now or datetime.now(NY)
+    day = day or now.date()
+    slot = slot or slot_for(now)
+    cfg = zero_dte_settings()
+    names = only or list(cfg["underlyings"])
+    out = zero_dte_dir(day.isoformat())
+    out.mkdir(parents=True, exist_ok=True)
+    manifest_path = out / "manifest.json"
+    manifest = json.loads(manifest_path.read_text("utf-8")) if manifest_path.exists() else {}
+    manifest["config"] = cfg
+    metas = manifest.setdefault("slots", {}).setdefault(slot, {})
+    own = ib is None
+    no_ibkr = None
+    if own:
+        from horizon_trader.execution.ibkr import connect
+
+        try:
+            ib = connect(readonly=True, client_id=ZERO_CLIENT_ID)
+        except Exception as exc:  # noqa: BLE001 - recorded per name, the job exits 1
+            ib, no_ibkr = None, f"no IBKR connection ({exc!r})"
+    try:
+        if ib is not None:
+            ib.reqMarketDataType(1)
+        for sym in names:
+            path = out / f"{slot}_{sym}.parquet"
+            prev = metas.get(sym, {})
+            if path.exists() and not _thin(prev):
+                print(f"  {sym} {slot}: already captured")
+                continue
+            t0 = time.monotonic()
+            df, meta = pd.DataFrame(), {"error": no_ibkr}
+            if ib is not None:
+                try:
+                    df, meta = capture_zero_dte_one(ib, sym, day, cfg["band"])
+                except Exception as exc:  # noqa: BLE001 - one bad name shouldn't stop the rest
+                    df, meta = pd.DataFrame(), {"error": repr(exc)}
+            if path.exists() and (meta.get("quoted") or 0) <= prev.get("quoted", 0):
+                was = f"{prev.get('quoted')}/{prev.get('contracts')}"
+                print(f"  {sym} {slot}: retry quoted {meta.get('quoted') or 0}, no more than "
+                      f"the earlier {was}; keeping that")  # fmt: skip
+                continue
+            meta["seconds"] = round(time.monotonic() - t0, 1)
+            meta["captured_et"] = datetime.now(NY).strftime("%H:%M:%S")
+            if len(df) and meta.get("quoted"):
+                df.to_parquet(path, index=False)
+            metas[sym] = meta
+            why = meta.get("error") or ""
+            print(f"  {sym} {slot}: {meta.get('quoted', 0)}/{meta.get('contracts', 0)} quoted "
+                  f"{why} ({meta['seconds']}s)", flush=True)  # fmt: skip
+            manifest_path.write_text(json.dumps(manifest, indent=1), encoding="utf-8")
+    finally:
+        if own and ib is not None:
+            ib.disconnect()
+    return manifest
+
+
 def missing(manifest: dict) -> list[str]:
     """Underlyings with nothing stored today (a missed day can't be recovered later)."""
     names = manifest.get("underlyings", {})
@@ -376,8 +517,9 @@ def check(days: int = 20) -> pd.DataFrame:
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    p.add_argument("command", choices=["capture", "check"])
+    p.add_argument("command", choices=["capture", "check", "zero_dte"])
     p.add_argument("--only", nargs="*", help="capture just these underlyings")
+    p.add_argument("--slot", choices=["open", "close"], help="zero_dte: label (default by time)")
     a = p.parse_args()
     logging.basicConfig(level=logging.WARNING)
     if a.command == "check":
@@ -386,6 +528,10 @@ def main() -> None:
         return
     from horizon_trader.config import require_ops
 
+    if a.command == "zero_dte":
+        require_ops("capture 0DTE option quotes")
+        zero_dte_main(a.slot, a.only)
+        return
     require_ops("capture option chains")
     now = datetime.now(NY)
     if now.weekday() >= 5 or not (9 * 60 + 35 <= now.hour * 60 + now.minute <= 16 * 60):
@@ -408,6 +554,30 @@ def main() -> None:
         if lost:
             print(f"ERROR: no chain stored at all for {', '.join(lost)}", flush=True)
         print("rerun before 16:00 ET: `uv run python -m horizon_trader.ops.jobs options_log`")
+        raise SystemExit(1)
+
+
+def zero_dte_main(slot: str | None, only: list[str] | None) -> None:
+    now = datetime.now(NY)
+    if now.weekday() >= 5 or not (9 * 60 + 30 <= now.hour * 60 + now.minute < 16 * 60):
+        print("warning: outside 9:30-16:00 ET on a weekday; 0DTE quotes will be missing")
+    slot = slot or slot_for(now)
+    m = capture_zero_dte(slot=slot, only=only, now=now)
+    metas = m["slots"][slot]
+    lost = sorted(s for s, meta in metas.items() if not meta.get("quoted"))
+    partial = sorted(s for s, meta in metas.items() if _thin(meta))
+    ok = len(metas) - len(lost)
+    where = zero_dte_dir(now.date().isoformat())
+    print(f"{ok}/{len(metas)} 0DTE {slot} snapshots captured -> {where}")
+    if lost or partial:
+        if partial:
+            names = ", ".join(partial)
+            print(f"ERROR: IBKR quoted under {THIN:.0%} of the 0DTE chain for {names}", flush=True)
+        if lost:
+            why = "; ".join(f"{s}: {metas[s].get('error')}" for s in lost)
+            print(f"ERROR: no 0DTE {slot} snapshot for {why}", flush=True)
+        print("rerun now (the snapshot is time-specific): "
+              "`uv run python -m horizon_trader.ops.jobs options_0dte`")  # fmt: skip
         raise SystemExit(1)
 
 

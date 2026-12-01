@@ -8,10 +8,12 @@
 #   09:21 Mon-Fri  orb_alpaca   ORB on Alpaca paper (same pick), runs until ~16:10
 #   09:25 Mon-Fri  noise        QQQ noise area, runs until ~16:05
 #   09:40 Mon-Fri  contest_watch  AI contest: fills, broker stops, option stops (no LLM), to ~15:50
+#   09:40 Mon-Fri  options_0dte_open   SPY/QQQ 0DTE quotes after the open (options_0dte.ps1)
 #   13:30 Mon-Fri  contest      AI contest trader on its Alpaca paper account
 #   14:30 Mon-Fri  canary       login check + one tiny codex exec call before the journal
 #   15:00 Mon-Fri  journal      forecast journal (no orders)
 #   15:35 Mon-Fri  options_log  IBKR option-chain snapshot
+#   15:50 Mon-Fri  options_0dte_close  SPY/QQQ 0DTE quotes 10 min before expiry
 #   18:00 Mon-Fri  evening      shadow + Alpaca daily book + contest sync + ORB fills (IBKR)
 #   18:30 Mon-Fri  health       health report; "all OK" message on a clean day
 #   at logon       dashboard    read-only dashboard on HT_DASHBOARD_HOST
@@ -39,7 +41,9 @@ $jobs = @(
     @{Name = "contest"; At = "13:30"; Hours = 2},
     @{Name = "canary"; Script = "logins"; Args = "-Canary"; At = "14:30"; Hours = 1},
     @{Name = "journal"; At = "15:00"},
+    @{Name = "options_0dte_open"; Script = "options_0dte"; At = "09:40"; Hours = 1},
     @{Name = "options_log"; At = "15:35"},
+    @{Name = "options_0dte_close"; Script = "options_0dte"; At = "15:50"; Hours = 1},
     @{Name = "evening"; At = "18:00"},
     @{Name = "health"; At = "18:30"; Hours = 1}
 )

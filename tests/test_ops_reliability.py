@@ -38,6 +38,7 @@ def test_ibkr_steps_have_timeouts_and_runner_receives_them():
     evening = {s.name: s for s in J.job_steps("evening", DAY)}
     assert evening["orb sync"].timeout == 900
     assert J.job_steps("options_log", DAY)[0].timeout == 3600
+    assert J.job_steps("options_0dte", DAY)[0].timeout == 600
     assert J.job_steps("orb", DAY)[0].timeout is None  # the runner stays up all session
 
 

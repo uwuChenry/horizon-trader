@@ -52,6 +52,7 @@ JOBS = (
     "contest",
     "contest_watch",
     "options_log",
+    "options_0dte",
     "evening",
     "llm_monthly",
 )
@@ -159,6 +160,16 @@ def job_steps(job: str, today: date) -> tuple[Step, ...]:
                 ("capture",),
                 "options",
                 timeout=3600,  # normally ~10 min; a stuck Gateway once held it for 8 hours
+            ),
+        )
+    if job == "options_0dte":  # 09:40 and 15:50: today's SPY/QQQ expiry (slot set by the time)
+        return (
+            Step(
+                "0DTE capture",
+                "horizon_trader.datasources.ibkr_options_log",
+                ("zero_dte",),
+                "options-0dte",
+                timeout=600,  # ~1 min normally; a late snapshot is worth little anyway
             ),
         )
     if job == "evening":
