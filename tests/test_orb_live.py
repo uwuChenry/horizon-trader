@@ -4,11 +4,14 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from horizon_trader.execution.ledger import Ledger
 from horizon_trader.intraday import features as F
 from horizon_trader.intraday.orb_live import (
     ACCOUNT,
     RULES,
+    STRATEGY,
     bracket,
+    ibkr_ledgers,
     pick,
     plan_trade,
     todays_features,
@@ -35,6 +38,20 @@ def make_data():
         {"ticker": ["BBB"], "execution_date": [DAYS[-1]], "split_from": [1], "split_to": [2]}
     )
     return panels, or_volume, splits
+
+
+def test_ibkr_ledgers_skips_other_runners_state_files(tmp_path, monkeypatch):
+    """journal_trade keeps an Alpaca order book in data/live/journal_trade/state.json (no cash);
+    loading it as a ledger crashed ORB with KeyError 'cash' on 2026-11-27 and 11-30."""
+    monkeypatch.setenv("HT_DATA_DIR", str(tmp_path))
+    live = tmp_path / "live"
+    Ledger(name="daily_book", cash=4000.0, root=live).save()  # an IBKR ledger
+    Ledger(name="orb_alpaca_paper", cash=5000.0, root=live).save()  # Alpaca: not reconciled
+    (live / "journal_trade").mkdir()
+    (live / "journal_trade" / "state.json").write_text('{"orders": {}, "days": {}}', "utf-8")
+
+    names = [ledger.name for ledger in ibkr_ledgers()]
+    assert names == sorted({"daily_book", STRATEGY})  # ORB's own ledger is always included
 
 
 def test_live_relvol_matches_the_backtest_including_a_split_today():

@@ -235,10 +235,22 @@ def trades_through_ibkr(folder) -> bool:
     )
 
 
+def is_ledger(folder) -> bool:
+    """A strategy ledger's state.json (Ledger.save). Other runners keep their own state.json in
+    data/live too: journal_trade's is its Alpaca order book, with no cash, and loading it as a
+    ledger crashed ORB on 2026-11-27 and 11-30. Unreadable JSON still raises."""
+    state = json.loads((folder / "state.json").read_text(encoding="utf-8"))
+    return isinstance(state, dict) and "cash" in state
+
+
 def ibkr_ledgers() -> list[Ledger]:
     """Every strategy ledger that trades through IBKR, for reconcile against its positions."""
     root = data_dir() / "live"
-    names = [p.parent.name for p in root.glob("*/state.json") if trades_through_ibkr(p.parent)]
+    names = [
+        p.parent.name
+        for p in root.glob("*/state.json")
+        if trades_through_ibkr(p.parent) and is_ledger(p.parent)
+    ]
     return [Ledger.load(n, 0.0) for n in sorted(set(names) | {STRATEGY})]
 
 
