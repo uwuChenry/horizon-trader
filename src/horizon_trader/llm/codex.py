@@ -105,7 +105,11 @@ def codex(prompt: str, model: str, web: bool = False, schema: dict | None = None
         )  # fmt: skip
         result = last.read_text(encoding="utf-8").strip() if last.exists() else ""
     if proc.returncode != 0 or not result:
-        raise RuntimeError(f"codex exec exit {proc.returncode}: {(proc.stderr or result)[-300:]}")
+        # Codex reports most failures (e.g. "You've hit your usage limit") as JSON events on
+        # stdout with an empty stderr; put them in the message so alerts say why.
+        events = "; ".join(dict.fromkeys(parse_events(proc.stdout)["errors"]))
+        detail = " | ".join(x for x in (events, (proc.stderr or result).strip()) if x)
+        raise RuntimeError(f"codex exec exit {proc.returncode}: {detail[-500:]}")
     wrapper = {"backend": "codex exec", "model": model, "reasoning_effort": effort, "web": web,
                "result": result, **parse_events(proc.stdout)}  # fmt: skip
     if schema is not None:

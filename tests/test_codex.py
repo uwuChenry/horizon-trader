@@ -87,5 +87,16 @@ def test_codex_raises_on_failure_or_empty_answer(monkeypatch):
         C.codex("p", "gpt-6.1-sol")
 
 
+def test_codex_failure_message_carries_the_event_error(monkeypatch):
+    limit = "You've hit your usage limit. Try again at 8:00 PM."
+    error = {"type": "error", "message": limit}
+    failed = {"type": "turn.failed", "error": {"message": limit}}
+    events = "\n".join(json.dumps(e) for e in (error, failed))
+    monkeypatch.setattr(C.subprocess, "run", lambda cmd, **kw: subprocess.CompletedProcess(
+        cmd, 1, stdout=events, stderr=""))  # fmt: skip
+    with pytest.raises(RuntimeError, match="hit your usage limit"):
+        C.codex("p", "gpt-6.2-astra", effort="max")
+
+
 def test_is_codex_model():
     assert C.is_codex_model("gpt-6.1-sol") and not C.is_codex_model("claude-opus-5-5")
