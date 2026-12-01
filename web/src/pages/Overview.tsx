@@ -6,7 +6,7 @@ import { Sparkline } from "../components/charts";
 import { Card, CardTitle, ErrorState, Loading, PageHeader, STATUS } from "../components/ui";
 import { useLiveSummary, useRuns, useStudies, type Status } from "../lib/api";
 import { fixed, money, pct, tone } from "../lib/format";
-import { HealthList } from "./Live";
+import { current, HealthList } from "./Live";
 import { StudyCard } from "./Research";
 
 function More({ to, children }: { to: string; children: string }) {
@@ -58,7 +58,8 @@ export function OverviewPage() {
           ) : (
             <div className="space-y-4">
               {live.data!.ledgers.map((l) => {
-                const b = l.benchmarks?.[0];
+                const c = current(l);
+                const b = c.bench;
                 return (
                   <Link key={l.name} to={`/live/${l.name}`} className="block rounded-lg border border-line bg-panel-2 p-4 transition-colors hover:border-line-strong">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -70,16 +71,18 @@ export function OverviewPage() {
                       </div>
                     </div>
                     <div className="mt-2 flex flex-wrap items-end gap-x-6 gap-y-1">
-                      <div className="num text-2xl font-semibold text-fg">{money(l.equity_now)}</div>
-                      <div className={clsx("num text-sm font-medium", tone(l.return))}>{pct(l.return, 2, true)}</div>
+                      <div className="num text-2xl font-semibold text-fg">{money(c.equity)}</div>
+                      <div className={clsx("num text-sm font-medium", tone(c.ret))}>{pct(c.ret, 2, true)}</div>
                       <div className="text-xs text-muted">
-                        last day <span className={clsx("num", tone(l.day_pnl))}>{money(l.day_pnl, { sign: true, cents: true })}</span>
+                        {c.since ? `since ${c.since.slice(5)}` : "last day"}{" "}
+                        <span className={clsx("num", tone(c.change))}>{money(c.change, { sign: true, cents: true })}</span>
                       </div>
                       {b && (
                         <div className="text-xs text-muted">
-                          {b.symbol} <span className={clsx("num", tone(b.return))}>{pct(b.return, 2, true)}</span>
+                          {b.symbol} <span className={clsx("num", tone(b.ret))}>{pct(b.ret, 2, true)}</span>
                         </div>
                       )}
+                      {c.tag && <div className="num text-[11px] text-faint">{c.tag}</div>}
                       <div className="text-xs text-muted">
                         max DD <span className="num text-neg">{pct(l.max_dd)}</span>
                       </div>

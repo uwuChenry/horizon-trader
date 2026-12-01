@@ -17,6 +17,14 @@ export function money(v: unknown, opts: { sign?: boolean; cents?: boolean } = {}
   return `${sign}$${s}`;
 }
 
+/** A New York ISO time as "14:52" when it's today in New York, else "11-30 16:00". */
+export function clock(iso: string | null | undefined): string {
+  if (!iso) return "–";
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
+  const hm = iso.slice(11, 16);
+  return iso.slice(0, 10) === today ? hm : `${iso.slice(5, 10)} ${hm}`;
+}
+
 export function fixed(v: unknown, digits = 2, sign = false): string {
   if (!isNum(v)) return "–";
   const s = v.toFixed(digits);

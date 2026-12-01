@@ -165,6 +165,30 @@ def test_live_ledger_and_health(client):
     assert client.get("/api/live/ledgers/..%2Flive").status_code == 404
 
 
+def test_live_prices_mark_the_summary_and_the_ledger(client, monkeypatch):
+    from horizon_trader.dashboard import live_quotes
+
+    assert client.get("/api/live/summary").json()["ledgers"][0]["live"] is None  # quotes off
+    asked = []
+
+    def fake(symbols, **kw):
+        asked.append(sorted(set(symbols)))
+        return {"SPY": {"price": 2500.0, "date": "2026-12-01", "time": "2026-12-01T14:50:00-05:00",
+                        "source": "Alpaca IEX, real time", "live": True}}  # fmt: skip
+
+    monkeypatch.setattr(live_quotes, "marks", fake)
+    (head,) = client.get("/api/live/summary").json()["ledgers"]
+    live = head["live"]
+    assert live["equity"] == pytest.approx(100 + 2 * 2500) and live["change"] == pytest.approx(80)
+    assert live["return"] == pytest.approx(0.02) and live["since"] == head["end"]
+    assert live["asof"] == "2026-12-01T14:50:00-05:00" and live["live_symbols"] == 1
+    assert asked == [["SPY"]]  # holdings and benchmarks, one fetch for every ledger
+    ledger = client.get("/api/live/ledgers/book_shadow").json()
+    (pos,) = ledger["positions"]
+    assert pos["last"] == 2500.0 and pos["mark_live"] and pos["mark_source"].startswith("Alpaca")
+    assert pos["weight"] == pytest.approx(5000 / 5100)
+
+
 def test_live_intraday_ledger_trades_pair_and_day_view(client):
     from horizon_trader import config
     from horizon_trader.datasources import massive
@@ -376,6 +400,12 @@ def test_option_fills_in_contracts_are_dollars_in_realized_and_round_trips(clien
     (d / "state.json").write_text(json.dumps({"cash": 30_018.0, "holdings": {}, "pending": []}))
     out = client.get(f"/api/live/ledgers/{d.name}").json()
     assert out["totals"]["realized"] == pytest.approx(18.0)
+    assert out["totals"]["realized_pct"] == pytest.approx(18.0 / 1_987)  # on 100 x 19.87
+    row = dict(zip(out["closed"]["columns"], out["closed"]["rows"][0], strict=True))
+    assert row["qty"] == 1 and row["unit"] == "contracts" and row["exit"] == pytest.approx(20.05)
+    assert row["cost"] == pytest.approx(1_987) and row["value"] == pytest.approx(2_005)
+    assert row["realized_pct"] == pytest.approx(18.0 / 1_987)
+    assert row["net_pct"] == row["realized_pct"] and row["days"] == 2  # $0 commission
     t = dict(zip(out["trades"]["columns"], out["trades"]["rows"][0], strict=True))
     assert t["qty"] == 1 and t["pnl"] == pytest.approx(18.0)
     assert out["trade_stats"]["net"] == pytest.approx(18.0)

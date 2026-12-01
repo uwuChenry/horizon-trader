@@ -5,7 +5,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Sparkline } from "../components/charts";
 import { Button, Callout, Card, CardTitle, Empty, ErrorState, Loading, PageHeader } from "../components/ui";
 import { runHealthCheck, useLiveSummary, type Health, type HealthCheck, type LedgerHead, type LiveSummary } from "../lib/api";
-import { compact, money, pct, tone } from "../lib/format";
+import { clock, compact, money, pct, tone } from "../lib/format";
 
 const STATUS_ICON = { ok: CircleCheck, warn: CircleAlert, bad: CircleX } as const;
 const STATUS_TEXT = { ok: "text-pos", warn: "text-warn", bad: "text-neg" } as const;
@@ -123,10 +123,30 @@ function ObservationsCard({ obs }: { obs: LiveSummary["observations"] }) {
 /** Drawdowns under 0.05% read as flat, not red. */
 export const ddTone = (v: number | null) => (v !== null && v < -0.0005 ? "text-neg" : "text-muted");
 
+/** A forward test's numbers now: at live prices when the API priced it (`l.live`), else as
+ * booked by its last run. The benchmark comparison stays live-vs-live or booked-vs-booked. */
+export function current(l: Pick<LedgerHead, "live" | "benchmarks" | "equity_now" | "day_pnl" | "day_return" | "return">) {
+  const lv = l.live;
+  const b = l.benchmarks?.[0];
+  const lb = lv && b ? lv.benchmarks.find((x) => x.symbol === b.symbol) : undefined;
+  const both = !!(lv && lb && lv.return !== null);
+  const ret = lv?.return ?? l.return;
+  const bret = b ? (both ? lb!.return : b.return) : null;
+  const own = both ? lv!.return : l.return;
+  return {
+    equity: lv?.equity ?? l.equity_now,
+    change: lv ? lv.change : l.day_pnl,
+    changePct: lv ? lv.change_pct : l.day_return,
+    ret,
+    bench: b && bret !== null ? { symbol: b.symbol, ret: bret, diff: own !== null ? own - bret : null } : null,
+    tag: lv ? (lv.asof ? `live ${clock(lv.asof)}` : lv.symbols ? "ledger marks" : "all cash") : null,
+    since: lv?.since ?? null,
+  };
+}
+
 function vsBench(l: LedgerHead) {
-  const b = l.benchmarks[0];
-  if (!b || l.return === null) return null;
-  return { symbol: b.symbol, diff: l.return - b.return, ret: b.return };
+  const b = current(l).bench;
+  return b && b.diff !== null ? { symbol: b.symbol, diff: b.diff, ret: b.ret } : null;
 }
 
 function FreshDot({ h }: { h?: Health }) {
@@ -141,7 +161,8 @@ function LedgerTable({ ledgers, health }: { ledgers: LedgerHead[]; health: Healt
     ["Intraday (flat every night)", ledgers.filter((l) => l.style === "intraday")],
   ];
   const fresh = Object.fromEntries(health.map((h) => [h.name, h]));
-  const th = "whitespace-nowrap px-3 py-2 text-[11px] font-medium uppercase tracking-wider text-faint";
+  const anyLive = ledgers.some((l) => l.live);
+  const th ="whitespace-nowrap px-3 py-2 text-[11px] font-medium uppercase tracking-wider text-faint";
   return (
     <div className="-mx-4 overflow-x-auto sm:-mx-5">
       <table className="w-full min-w-[760px] border-collapse text-[13px]">
@@ -149,7 +170,9 @@ function LedgerTable({ ledgers, health }: { ledgers: LedgerHead[]; health: Healt
           <tr className="border-b border-line">
             <th className={clsx(th, "pl-4 text-left sm:pl-5")}>Strategy</th>
             <th className={clsx(th, "text-right")}>Equity</th>
-            <th className={clsx(th, "text-right")}>Last day</th>
+            <th className={clsx(th, "text-right")} title={anyLive ? "Now vs each ledger's last booked equity (the date shown)" : undefined}>
+              {anyLive ? "Today" : "Last day"}
+            </th>
             <th className={clsx(th, "text-right")}>Total</th>
             <th className={clsx(th, "text-right")}>vs benchmark</th>
             <th className={clsx(th, "text-right")}>Max DD</th>
@@ -176,6 +199,7 @@ function LedgerTable({ ledgers, health }: { ledgers: LedgerHead[]; health: Healt
                     </tr>
                   );
                 const v = vsBench(l);
+                const c = current(l);
                 return (
                   <tr key={l.name} onClick={() => navigate(`/live/${l.name}`)} className="cursor-pointer border-b border-line/60 last:border-0 hover:bg-hover">
                     <td className="py-2.5 pl-4 pr-3 sm:pl-5">
@@ -188,12 +212,18 @@ function LedgerTable({ ledgers, health }: { ledgers: LedgerHead[]; health: Healt
                         <span className="num">since {l.start}</span>
                       </div>
                     </td>
-                    <td className="num px-3 text-right font-medium text-fg">{money(l.equity_now)}</td>
-                    <td className={clsx("num px-3 text-right", tone(l.day_pnl))}>
-                      {money(l.day_pnl, { sign: true, cents: true })}
-                      <div className="text-[11px]">{pct(l.day_return, 2, true)}</div>
+                    <td className="num px-3 text-right font-medium text-fg" title={l.live ? `Booked ${money(l.equity_now, { cents: true })} on ${l.end}` : undefined}>
+                      {money(c.equity)}
+                      {c.tag && <div className="text-[11px] font-normal text-faint">{c.tag}</div>}
                     </td>
-                    <td className={clsx("num px-3 text-right font-medium", tone(l.return))}>{pct(l.return, 2, true)}</td>
+                    <td className={clsx("num px-3 text-right", tone(c.change))}>
+                      {money(c.change, { sign: true, cents: true })}
+                      <div className="text-[11px]">
+                        {pct(c.changePct, 2, true)}
+                        {c.since && <span className="text-faint"> · vs {c.since.slice(5)}</span>}
+                      </div>
+                    </td>
+                    <td className={clsx("num px-3 text-right font-medium", tone(c.ret))}>{pct(c.ret, 2, true)}</td>
                     <td className="num px-3 text-right">
                       {v ? (
                         <>
@@ -234,7 +264,7 @@ export function LivePage() {
     <>
       <PageHeader
         title="Live & paper"
-        sub="Every forward test under data/live. Click one for positions, trades and fills. Read-only; refreshes every minute."
+        sub="Every forward test under data/live, its holdings at live Alpaca prices (IEX in the session, official closes otherwise). Click one for positions, trades and fills. Read-only; refreshes every minute."
         right={
           <Button onClick={() => q.refetch()}>
             <RefreshCw className={clsx("size-3.5", q.isFetching && "animate-spin")} /> Refresh

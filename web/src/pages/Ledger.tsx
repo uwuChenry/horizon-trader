@@ -5,9 +5,9 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Bars, CandleChart, TimeChart, type Mark, type PriceLine } from "../components/charts";
 import { Callout, Card, CardTitle, DataTable, Empty, ErrorState, Kpi, Loading, PageHeader, Segmented, Select } from "../components/ui";
 import { useLedger, useLedgerDay, type LedgerDetail, type Position, type Table } from "../lib/api";
-import { fixed, isNum, money, pct, tone } from "../lib/format";
+import { clock, fixed, isNum, money, pct, tone } from "../lib/format";
 import { tokens } from "../lib/theme";
-import { ddTone } from "./Live";
+import { current, ddTone } from "./Live";
 
 // ---------------------------------------------------------------- cell renderers
 
@@ -153,7 +153,7 @@ function PairFillsCard({ l }: { l: LedgerDetail }) {
 
 function PositionsTable({ positions }: { positions: Position[] }) {
   const data = toTable(positions as unknown as Record<string, unknown>[], [
-    "symbol", "qty", "avg_cost", "last", "value", "cost", "unrealized", "unrealized_pct", "weight", "opened", "mark_date", "mark_source", "reconciled", "unit",
+    "symbol", "qty", "avg_cost", "last", "value", "cost", "unrealized", "unrealized_pct", "weight", "opened", "mark_date", "mark_source", "mark_time", "mark_live", "reconciled", "unit",
   ]);
   return (
     <DataTable
@@ -181,7 +181,10 @@ function PositionsTable({ positions }: { positions: Position[] }) {
           key: "last",
           label: "last",
           render: (v, r) => (
-            <span className="num" title={r.mark_source ? `${r.mark_source}, ${r.mark_date}` : "no price"}>
+            <span
+              className={clsx("num", r.mark_live === false && typeof r.mark_source === "string" && "text-muted")}
+              title={r.mark_source ? `${r.mark_source}, ${typeof r.mark_time === "string" ? clock(r.mark_time) : r.mark_date}` : "no price"}
+            >
               {isNum(v) ? fixed(v, 2) : "–"}
             </span>
           ),
@@ -197,17 +200,58 @@ function PositionsTable({ positions }: { positions: Position[] }) {
   );
 }
 
+function ClosedTable({ closed }: { closed: Table }) {
+  const day = (v: unknown) => <span className="num text-muted">{typeof v === "string" ? v.slice(0, 10) : "–"}</span>;
+  return (
+    <DataTable
+      data={closed}
+      maxHeight={420}
+      columns={[
+        {
+          key: "symbol",
+          label: "symbol",
+          render: (v, r) => (
+            <span className="inline-flex items-center gap-1.5 font-medium">
+              {String(v)}
+              {r.unit === "contracts" && <span className="rounded bg-panel-2 px-1 text-[10px] text-muted">option</span>}
+              {isNum(r.qty) && r.qty < 0 && <span className="rounded bg-panel-2 px-1 text-[10px] text-muted">short</span>}
+            </span>
+          ),
+        },
+        { key: "qty", label: "qty", render: (v) => <span className="num">{isNum(v) ? fixed(v, Number.isInteger(v) ? 0 : 4) : "–"}</span> },
+        { key: "avg_cost", label: "avg cost", render: price },
+        { key: "exit", label: "exit", render: price },
+        { key: "value", label: "value", render: usd() },
+        { key: "cost", label: "cost", render: usd() },
+        { key: "realized", label: "realized", render: usd(true) },
+        { key: "realized_pct", label: "realized %", render: signedPct },
+        { key: "commissions", label: "fees", render: usd() },
+        { key: "net_pct", label: "net %", render: signedPct },
+        { key: "opened", label: "opened", render: day },
+        { key: "closed", label: "closed", render: day },
+        { key: "days", label: "days", render: (v) => <span className="num text-muted">{isNum(v) ? v : "–"}</span> },
+      ]}
+    />
+  );
+}
+
 function PositionView({ l }: { l: LedgerDetail }) {
   const t = l.totals;
   const mark = l.positions.find((p) => p.mark_date);
-  const cashW = l.cash !== null && l.equity_now ? l.cash / l.equity_now : null;
+  const lv = l.live;
+  const equityNow = lv?.equity ?? l.equity_now;
+  const cashW = l.cash !== null && equityNow ? l.cash / equityNow : null;
+  const marked =
+    lv && lv.live_symbols
+      ? `live (${lv.sources.join(", ")}; newest ${clock(lv.asof)})${lv.live_symbols < lv.symbols ? `; ${lv.symbols - lv.live_symbols} at the ledger's marks (grey)` : ""}`
+      : `at ${mark ? `${mark.mark_source} ${mark.mark_date}` : "the last close"}`;
   return (
     <>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Card className="min-w-0">
           <EquityChart l={l} />
         </Card>
-        <Section title="Allocation" sub="Weight of equity at the last marks">
+        <Section title="Allocation" sub={lv?.asof ? "Weight of equity at live prices" : "Weight of equity at the last marks"}>
           {l.positions.length ? (
             <Bars
               format={(v) => pct(v)}
@@ -225,7 +269,7 @@ function PositionView({ l }: { l: LedgerDetail }) {
         title="Positions"
         sub={
           <>
-            Quantity from the ledger, average cost from its fills (split-adjusted), marked at {mark ? `${mark.mark_source} ${mark.mark_date}` : "the last close"}. Hover a price for its source.
+            Quantity from the ledger, average cost from its fills (split-adjusted), marked {marked}. Refreshes every minute; hover a price for its source.
           </>
         }
       >
@@ -270,19 +314,17 @@ function PositionView({ l }: { l: LedgerDetail }) {
         </Section>
       )}
       <PairFillsCard l={l} />
-      {l.realized && (
-        <Section title="Closed positions" sub="Realized P&L before commissions, by symbol">
-          <DataTable
-            data={l.realized}
-            dense
-            maxHeight={280}
-            columns={[
-              { key: "symbol", label: "symbol" },
-              { key: "realized", label: "realized", render: usd(true) },
-              { key: "commissions", label: "commissions", render: usd() },
-              { key: "fills", label: "fills" },
-            ]}
-          />
+      {l.closed && (
+        <Section
+          title="Closed positions"
+          sub={
+            <>
+              One row per position, from the first fill until it was flat again (newest first). Avg cost and exit are volume-weighted fill prices (split-adjusted); value = what it was closed for; realized = value − cost, before commissions; net % after them. Partial sells of positions still open count in the Realized total
+              above, not here.
+            </>
+          }
+        >
+          <ClosedTable closed={l.closed} />
         </Section>
       )}
     </>
@@ -457,14 +499,24 @@ function IntradayView({ l }: { l: LedgerDetail }) {
 // ---------------------------------------------------------------- page
 
 function Kpis({ l }: { l: LedgerDetail }) {
-  const b = l.benchmarks[0];
+  const now = current(l);
+  const b = now.bench;
   const c = l.commissions;
   const s = l.trade_stats;
   const common = (
     <>
-      <Kpi label="Equity" value={money(l.equity_now)} sub={`from ${money(l.start_equity)}`} />
-      <Kpi label="Last day" value={money(l.day_pnl, { sign: true, cents: true })} tone={tone(l.day_pnl)} sub={pct(l.day_return, 2, true)} />
-      <Kpi label="Total return" value={pct(l.return, 2, true)} tone={tone(l.return)} sub={b ? `${b.symbol} ${pct(b.return, 2, true)}` : `${l.days} days`} />
+      <Kpi
+        label="Equity"
+        value={money(now.equity)}
+        sub={l.live ? `${now.tag} · booked ${money(l.equity_now)}` : `from ${money(l.start_equity)}`}
+      />
+      <Kpi
+        label={l.live ? "Today" : "Last day"}
+        value={money(now.change, { sign: true, cents: true })}
+        tone={tone(now.change)}
+        sub={`${pct(now.changePct, 2, true)}${now.since ? ` vs booked ${now.since}` : ""}`}
+      />
+      <Kpi label="Total return" value={pct(now.ret, 2, true)} tone={tone(now.ret)} sub={b ? `${b.symbol} ${pct(b.ret, 2, true)}` : `${l.days} days`} />
       <Kpi label="Max drawdown" value={pct(l.max_dd)} tone={ddTone(l.max_dd)} />
     </>
   );
@@ -482,7 +534,12 @@ function Kpis({ l }: { l: LedgerDetail }) {
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
       {common}
       <Kpi label="Unrealized" value={money(l.totals.unrealized, { sign: true, cents: true })} tone={tone(l.totals.unrealized)} sub={`${l.positions.length} positions`} />
-      <Kpi label="Realized" value={money(l.totals.realized, { sign: true, cents: true })} tone={tone(l.totals.realized)} />
+      <Kpi
+        label="Realized"
+        value={money(l.totals.realized, { sign: true, cents: true })}
+        tone={tone(l.totals.realized)}
+        sub={isNum(l.totals.realized_pct) ? `${pct(l.totals.realized_pct, 2, true)} on closed cost` : undefined}
+      />
       <Kpi label="Cash" value={money(l.cash)} sub={l.pending.length ? `${l.pending.length} pending orders` : undefined} />
       <Kpi label="Commissions" value={money(c?.actual, { cents: true })} sub={c ? `${c.orders} fills · model ${money(c.modeled, { cents: true })}` : undefined} />
     </div>

@@ -1,13 +1,15 @@
 """Forward tests and paper accounts: ledgers under data/live, IBKR observations, job health.
 
     /api/live/summary            every ledger's headline + job health (sidebar, Overview, Live)
-    /api/live/ledgers/{name}     one ledger: equity vs benchmarks, positions with cost basis,
-                                 round trips, the paired broker's trades, fills
+    /api/live/ledgers/{name}     one ledger: equity vs benchmarks, open positions with cost
+                                 basis, closed positions, round trips, the paired broker's
+                                 trades, fills
     /api/live/ledgers/{name}/day one session: minute bars, fills, ORB levels / noise bands
     /api/live/check              every health check now, with a live IB Gateway connection
 
 Read-only: nothing here places an order. `/check` opens one read-only IB Gateway connection
-(in a subprocess running `ops.health --json`) to test it live.
+(in a subprocess running `ops.health --json`) to test it live. The summary and ledger pages mark
+holdings at live Alpaca prices (dashboard.live_quotes, fetched when a page asks, reused 60 s).
 """
 
 from __future__ import annotations
@@ -24,6 +26,7 @@ from fastapi import APIRouter, HTTPException, Query
 
 from horizon_trader import config
 from horizon_trader.backtest import analytics as A
+from horizon_trader.dashboard import live_quotes
 from horizon_trader.dashboard import live_view as V
 from horizon_trader.dashboard.serialize import clean, points, seconds, table
 from horizon_trader.ops.health import health, observations
@@ -64,19 +67,64 @@ def benchmark(symbol: str, index: pd.DatetimeIndex, start_equity: float) -> pd.S
     return b / b.iloc[0] * start_equity if len(b) else None
 
 
-def headline(folder: Path) -> dict:
-    """The numbers a forward test is judged on, cheap enough for every page load."""
+def quote_symbols(folder: Path) -> list[str]:
+    """What the live view of a ledger needs priced: its holdings and benchmarks."""
+    state = V.read_json(folder / "state.json") or {}
+    return [*(state.get("holdings") or {}), *V.meta(folder.name)["benchmarks"]]
+
+
+def live_now(folder: Path, state: dict, eq: pd.Series, live: dict | None,
+             bench_starts: dict[str, float]) -> dict | None:  # fmt: skip
+    """The ledger now: booked cash and holdings (state.json) with live prices laid over its own
+    marks. Fills since the ledger's last run aren't booked yet, so they aren't in it (the IBKR
+    ORB ledger books the day's trade at 18:00; the Alpaca intraday runners as they fill)."""
+    cash = state.get("cash")
+    if live is None or cash is None or not len(eq):
+        return None
+    holdings = {s: q for s, q in (state.get("holdings") or {}).items() if q}
+    marks = V.overlay_marks(V.resolve_marks(folder, list(holdings), config.data_dir()), live,
+                            list(holdings))  # fmt: skip
+    equity = V.live_equity(cash, holdings, marks)
+    if equity is None:
+        return None
+    used = [marks[s] for s in holdings if marks[s].get("live")]
+    booked, start = float(eq.iloc[-1]), float(eq.iloc[0])
+    benches = [
+        {"symbol": s, "return": live[s]["price"] / b0 - 1}
+        for s, b0 in bench_starts.items() if s in live and b0
+    ]  # fmt: skip
+    return {
+        "equity": equity,
+        "change": equity - booked,
+        "change_pct": equity / booked - 1 if booked else None,
+        "return": equity / start - 1 if start else None,
+        "since": eq.index[-1].strftime("%Y-%m-%d"),
+        "asof": max((m["time"] for m in used), default=None),
+        "sources": sorted({m["source"] for m in used}),
+        "live_symbols": len(used),
+        "symbols": len(holdings),
+        "benchmarks": benches,
+    }
+
+
+def headline(folder: Path, live: dict | None = None) -> dict:
+    """The numbers a forward test is judged on, cheap enough for every page load. `live`
+    (dashboard.live_quotes.marks) adds `live`: the same numbers at today's prices."""
     m = V.meta(folder.name)
     eq = V.read_equity(folder)["equity"]
     state = V.read_json(folder / "state.json") or {}
     holdings = state.get("holdings") or {}
     stats = A.equity_stats(eq) if len(eq) > 2 else {}
     start = float(eq.iloc[0]) if len(eq) else None
-    benches = []
+    benches, bench_starts = [], {}
     for sym in m["benchmarks"]:
-        b = benchmark(sym, pd.DatetimeIndex(eq.index), start) if start else None
-        if b is not None and len(b):
+        close = bar_close(sym) if start else None
+        if close is None:
+            continue
+        b = close.reindex(pd.DatetimeIndex(eq.index)).ffill().dropna()
+        if len(b):
             benches.append({"symbol": sym, "return": float(b.iloc[-1] / b.iloc[0] - 1)})
+            bench_starts[sym] = float(b.iloc[0])
     out = {
         "name": folder.name,
         **{k: m[k] for k in ("label", "broker", "style", "kind", "about", "pair")},
@@ -94,6 +142,7 @@ def headline(folder: Path) -> dict:
         "pending": len(state.get("pending") or []),
         "equity": points(eq),
         "benchmarks": benches,
+        "live": live_now(folder, state, eq, live, bench_starts),
     }
     for pin in ("follow.json", "alpaca_account.json", "trader.json"):  # Alpaca account pins
         account = (V.read_json(folder / pin) or {}).get("account")
@@ -104,16 +153,19 @@ def headline(folder: Path) -> dict:
 
 
 def ledger_detail(folder: Path) -> dict:
-    out = headline(folder)
+    live = live_quotes.marks(quote_symbols(folder))
+    out = headline(folder, live)
     eq = V.read_equity(folder)["equity"]
     state = V.read_json(folder / "state.json") or {}
     holdings = state.get("holdings") or {}
     data = config.data_dir()
     fills = V.read_fills(folder)
     plans = V.read_plans(folder)
-    basis = V.cost_basis(V.adjust_for_splits(fills, V.splits_applied(folder)))
-    marks = V.resolve_marks(folder, list(holdings), data)
-    pos = V.positions(holdings, basis, marks, out["equity_now"])
+    adjusted = V.adjust_for_splits(fills, V.splits_applied(folder))
+    basis = V.cost_basis(adjusted)
+    marks = V.overlay_marks(V.resolve_marks(folder, list(holdings), data), live, list(holdings))
+    now = out["live"]["equity"] if out["live"] else out["equity_now"]
+    pos = V.positions(holdings, basis, marks, now)
     trades = V.trades(fills, plans)
     out["benchmarks"] = [
         b | {"points": points(benchmark(b["symbol"], pd.DatetimeIndex(eq.index), eq.iloc[0]))}
@@ -123,13 +175,13 @@ def ledger_detail(folder: Path) -> dict:
     out["drawdown"] = points(A.drawdown(eq)) if len(eq) > 1 else []
     out["positions"] = pos
     out["pending"] = state.get("pending", [])
-    closed = basis[(basis["qty"] == 0) | ~basis.index.isin(list(holdings))]
-    out["realized"] = table(
-        closed.reset_index(names="symbol")[["symbol", "realized", "commissions", "fills"]]
-    ) if len(closed) else None  # fmt: skip
+    closed = V.closed_positions(adjusted)
+    out["closed"] = table(closed) if len(closed) else None
     unreal = [p["unrealized"] for p in pos if p["unrealized"] is not None]
+    closed_cost = float(basis["closed_cost"].sum()) if len(basis) else 0.0
     out["totals"] = {
         "realized": float(basis["realized"].sum()) if len(basis) else 0.0,
+        "realized_pct": float(basis["realized"].sum()) / closed_cost if closed_cost > 0 else None,
         "unrealized": float(sum(unreal)) if unreal else None,
         "invested": float(sum(p["value"] for p in pos if p["value"] is not None)),
         "unpriced": [p["symbol"] for p in pos if p["last"] is None],
@@ -193,9 +245,9 @@ def ledger_or_error(folder: Path, build) -> dict:
 @router.get("/summary")
 def summary() -> dict:
     root = live_root()
-    ledgers = [
-        ledger_or_error(f, headline) for f in sorted(p.parent for p in root.glob("*/equity.csv"))
-    ]
+    folders = sorted(p.parent for p in root.glob("*/equity.csv"))
+    live = live_quotes.marks([s for f in folders for s in quote_symbols(f)])  # one fetch for all
+    ledgers = [ledger_or_error(f, lambda f: headline(f, live)) for f in folders]
     return clean(
         {
             "ledgers": ledgers,

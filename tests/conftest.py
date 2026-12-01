@@ -25,3 +25,10 @@ def _no_real_alerts(monkeypatch):
     may post to them. Tests that need a channel set a fake one themselves."""
     for key in ALERT_ENV:
         monkeypatch.delenv(key, raising=False)
+
+
+@pytest.fixture(autouse=True)
+def _no_live_quotes(monkeypatch):
+    """The dashboard prices holdings from Alpaca when keys are in .env: tests stay offline.
+    Tests of dashboard.live_quotes pass their own env and a fake HTTP getter."""
+    monkeypatch.setenv("HT_LIVE_QUOTES", "0")

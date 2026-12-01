@@ -3,7 +3,8 @@
     equity.csv   date, equity, cash (one row per run date)
     fills.csv    execution.ledger.FILL_COLUMNS
     state.json   cash, holdings, pending
-    marks.json   the prices the last equity row was marked at (Ledger.record_equity)
+    marks.json   the prices the last equity row was marked at (Ledger.record_equity); the pages
+                 lay live prices on top (dashboard.live_quotes, overlay_marks)
     splits.json  splits applied to holdings (momentum book): "SNDK 2026-11-20 x8"
     days/<date>.json   ORB runners: scanner, candidates, plan (trigger level, stop)
     checks.jsonl       QQQ noise runner: bands and signal at each check time
@@ -195,11 +196,13 @@ def cost_basis(fills: pd.DataFrame) -> pd.DataFrame:
     zero restarts the average at the fill price. Prices exclude commissions.
 
     Returns symbol -> qty, avg_cost (per share; per-share premium for options), realized
-    (dollars, option multiplier applied), commissions, opened (time the current position
-    started), fills."""
+    (dollars, option multiplier applied), closed_cost (dollars: average cost of every share
+    closed, so realized_pct = realized / closed_cost is the dollar-weighted return of the closed
+    part, short sales included), commissions, opened (time the current position started),
+    fills."""
     rows = {}
     for symbol, g in fills.groupby("symbol", sort=False):
-        pos = avg = realized = fees = 0.0
+        pos = avg = realized = closed_cost = fees = 0.0
         opened = None
         mult = multiplier(symbol)
         for f in g.itertuples():
@@ -213,6 +216,7 @@ def cost_basis(fills: pd.DataFrame) -> pd.DataFrame:
                 continue
             closing = min(abs(q), abs(pos))
             realized += np.sign(pos) * closing * (px - avg) * mult
+            closed_cost += closing * avg * mult
             new = pos + q
             if abs(new) < 1e-9:
                 pos, avg, opened = 0.0, 0.0, None
@@ -224,12 +228,79 @@ def cost_basis(fills: pd.DataFrame) -> pd.DataFrame:
             "qty": pos if abs(pos) > 1e-9 else 0.0,
             "avg_cost": avg if abs(pos) > 1e-9 else None,
             "realized": realized,
+            "closed_cost": closed_cost,
+            "realized_pct": realized / closed_cost if closed_cost > 0 else None,
             "commissions": fees,
             "opened": opened,
             "fills": len(g),
         }
-    cols = ["qty", "avg_cost", "realized", "commissions", "opened", "fills"]
+    cols = ["qty", "avg_cost", "realized", "closed_cost", "realized_pct", "commissions", "opened",
+            "fills"]  # fmt: skip
     return pd.DataFrame.from_dict(rows, orient="index", columns=cols)
+
+
+CLOSED_COLUMNS = ["symbol", "unit", "qty", "avg_cost", "exit", "value", "cost", "realized",
+                  "realized_pct", "commissions", "net_pct", "opened", "closed", "days",
+                  "fills"]  # fmt: skip
+
+
+def _fee(f) -> float:
+    fee = float(getattr(f, "commission", 0.0) or 0.0)
+    return fee if np.isfinite(fee) else 0.0
+
+
+def closed_positions(fills: pd.DataFrame) -> pd.DataFrame:
+    """One row per position that went from flat back to flat, laid out like `positions`: qty
+    (signed shares or contracts opened), avg_cost and exit (volume-weighted entry and exit fill
+    prices, per share; per-share premium for options), value (qty x exit, what it was closed
+    for), cost (qty x avg_cost), realized = value - cost (before commissions; equal to the
+    average-cost P&L of cost_basis, since every share opened was closed), realized_pct (of
+    |cost|), commissions, net_pct (after them), opened, closed, days, fills. A fill that crosses
+    zero closes the position and opens the next at its price; its commission is split by
+    quantity. Positions still open are not here (their partial sells count in cost_basis)."""
+    rows = []
+    for symbol, g in fills.groupby("symbol", sort=False):
+        mult = multiplier(symbol)
+        pos, cur = 0.0, None
+        for f in g.itertuples():
+            q, px, fee = float(f.quantity), float(f.price), _fee(f)
+            if abs(pos) < 1e-9 or np.sign(q) == np.sign(pos):  # opening or adding
+                cur = cur or {"side": np.sign(q), "qty": 0.0, "paid": 0.0, "got": 0.0,
+                              "fees": 0.0, "opened": f.time, "fills": 0}  # fmt: skip
+                cur["qty"] += abs(q)
+                cur["paid"] += abs(q) * px
+                cur["fees"] += fee
+                cur["fills"] += 1
+                pos += q
+                continue
+            closing = min(abs(q), abs(pos))
+            cur["got"] += closing * px
+            cur["fees"] += fee * closing / abs(q)
+            cur["fills"] += 1
+            new = pos + q
+            if abs(new) < 1e-9 or np.sign(new) != np.sign(pos):
+                avg, exit_ = cur["paid"] / cur["qty"], cur["got"] / cur["qty"]
+                qty = cur["side"] * cur["qty"]
+                cost, value = qty * avg * mult, qty * exit_ * mult
+                realized = value - cost
+                rows.append({
+                    "symbol": symbol, "unit": "contracts" if mult != 1 else "shares",
+                    "qty": qty, "avg_cost": avg, "exit": exit_, "value": value, "cost": cost,
+                    "realized": realized, "realized_pct": realized / abs(cost) if cost else None,
+                    "commissions": cur["fees"],
+                    "net_pct": (realized - cur["fees"]) / abs(cost) if cost else None,
+                    "opened": cur["opened"], "closed": f.time,
+                    "days": (f.time.normalize() - cur["opened"].normalize()).days,
+                    "fills": cur["fills"],
+                })  # fmt: skip
+                cur = None
+                if abs(new) >= 1e-9:  # flipped: the rest opens the next position at this fill
+                    cur = {"side": np.sign(new), "qty": abs(new), "paid": abs(new) * px,
+                           "got": 0.0, "fees": fee * abs(new) / abs(q), "opened": f.time,
+                           "fills": 1}  # fmt: skip
+            pos = new
+    out = pd.DataFrame(rows, columns=CLOSED_COLUMNS)
+    return out.sort_values("closed", ascending=False, ignore_index=True) if len(out) else out
 
 
 def last_bar_close(data: Path, symbol: str) -> tuple[float, str] | None:
@@ -280,6 +351,31 @@ def resolve_marks(folder: Path, symbols: list[str], data: Path) -> dict[str, dic
     return marks
 
 
+def overlay_marks(marks: dict[str, dict], live: dict[str, dict] | None,
+                  symbols: list[str]) -> dict[str, dict]:  # fmt: skip
+    """`marks` with live prices (dashboard.live_quotes) on top for `symbols`: a live price
+    replaces a mark from the same day or earlier, never a newer one."""
+    out = dict(marks)
+    for s in symbols:
+        new = (live or {}).get(s)
+        old = out.get(s)
+        if new and (old is None or not old.get("date") or new["date"] >= str(old["date"])):
+            out[s] = new
+    return out
+
+
+def live_equity(cash: float, holdings: dict[str, float], marks: dict[str, dict]) -> float | None:
+    """Booked cash plus every holding at its mark (option multiplier applied), the way the
+    ledgers compute equity; None if any holding has no price."""
+    total = float(cash)
+    for symbol, qty in holdings.items():
+        mark = marks.get(symbol)
+        if mark is None:
+            return None
+        total += float(qty) * mark["price"] * multiplier(symbol)
+    return total
+
+
 def positions(holdings: dict[str, float], basis: pd.DataFrame, marks: dict[str, dict],
               equity: float | None) -> list[dict]:  # fmt: skip
     """One row per held symbol: quantity (from state.json, the source of truth), average cost
@@ -305,6 +401,8 @@ def positions(holdings: dict[str, float], basis: pd.DataFrame, marks: dict[str, 
             "last": last,
             "mark_date": mark["date"] if mark else None,
             "mark_source": mark["source"] if mark else None,
+            "mark_time": mark.get("time") if mark else None,
+            "mark_live": bool(mark.get("live")) if mark else False,
             "value": value,
             "cost": cost,
             "unrealized": unreal,

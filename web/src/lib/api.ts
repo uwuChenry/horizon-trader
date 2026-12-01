@@ -174,6 +174,21 @@ export type LedgerHead = {
   equity: Point[];
   benchmarks: Benchmark[];
   account?: string | null; // Alpaca paper account behind the ledger
+  live?: LiveNow | null; // null when live quotes are off (no Alpaca keys, HT_LIVE_QUOTES=0)
+};
+
+/** The ledger now: booked cash and holdings at live Alpaca prices (dashboard/live_quotes.py). */
+export type LiveNow = {
+  equity: number;
+  change: number; // vs the last booked equity row (`since`)
+  change_pct: number | null;
+  return: number | null;
+  since: string;
+  asof: string | null; // newest live price used (New York ISO time); null when nothing is priced live
+  sources: string[];
+  live_symbols: number;
+  symbols: number;
+  benchmarks: { symbol: string; return: number }[];
 };
 
 export type Position = {
@@ -184,6 +199,8 @@ export type Position = {
   last: number | null;
   mark_date: string | null;
   mark_source: string | null;
+  mark_time?: string | null;
+  mark_live?: boolean;
   value: number | null;
   cost: number | null;
   unrealized: number | null;
@@ -202,8 +219,8 @@ export type LedgerDetail = Omit<LedgerHead, "pending" | "benchmarks"> & {
   drawdown: Point[];
   positions: Position[];
   pending: PendingOrder[];
-  realized: Table | null;
-  totals: { realized: number; unrealized: number | null; invested: number; unpriced: string[] };
+  closed: Table | null; // closed positions, one row per flat-to-flat position (live_view.closed_positions)
+  totals: { realized: number; realized_pct: number | null; unrealized: number | null; invested: number; unpriced: string[] };
   trades: Table | null;
   trade_stats?: {
     trades: number;

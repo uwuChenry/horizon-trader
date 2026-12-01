@@ -33,6 +33,57 @@ def test_cost_basis_average_cost_reduce_flip_and_close():
     assert b.loc["B", "opened"] == pd.Timestamp("2026-11-06 09:30")
     assert b.loc["C", "qty"] == 0 and pd.isna(b.loc["C", "avg_cost"])
     assert b.loc["C", "realized"] == pytest.approx(2)
+    # realized % = P&L / average cost of what was closed; a short's cost is its sale price
+    assert b.loc["A", "realized_pct"] == pytest.approx(75 / (5 * 105))
+    assert b.loc["B", "realized_pct"] == pytest.approx(40 / (4 * 50))
+    assert b.loc["C", "realized_pct"] == pytest.approx(0.2)
+
+
+def test_realized_pct_weights_every_round_trip_by_dollars():
+    b = V.cost_basis(fills([
+        ("2026-11-02", "D", 10, 10.0, 0), ("2026-11-03", "D", -10, 11.0, 0),  # +10 on 100
+        ("2026-11-04", "D", 1, 100.0, 0), ("2026-11-05", "D", -1, 80.0, 0),   # -20 on 100
+    ]))  # fmt: skip
+    assert b.loc["D", "closed_cost"] == pytest.approx(200)
+    assert b.loc["D", "realized_pct"] == pytest.approx(-10 / 200)
+    assert pd.isna(V.cost_basis(fills([("2026-11-02", "E", 1, 5.0, 0)])).loc["E", "realized_pct"])
+
+
+def test_closed_positions_one_row_per_flat_to_flat_like_the_open_table():
+    f = fills([
+        ("2026-11-02 09:30", "A", 10, 100.0, 1.0),
+        ("2026-11-03 09:30", "A", 10, 110.0, 1.0),   # avg entry 105
+        ("2026-11-04 09:30", "A", -5, 120.0, 1.0),
+        ("2026-11-06 09:30", "A", -15, 100.0, 1.0),  # flat: exit (600 + 1500) / 20 = 105
+        ("2026-11-09 09:30", "A", 4, 50.0, 0.0),     # second position
+        ("2026-11-10 09:30", "A", -4, 55.0, 0.0),
+        ("2026-11-05 09:30", "B", -4, 50.0, 2.0),    # short
+        ("2026-11-06 09:30", "B", 6, 40.0, 3.0),     # cover 4 and flip to +2 (still open)
+        ("2026-11-02 09:30", "C", 3, 10.0, 0.0),     # never closed
+    ])  # fmt: skip
+    c = V.closed_positions(f.sort_values("time", kind="stable"))
+    assert list(c.columns) == V.CLOSED_COLUMNS and len(c) == 3
+    first, second = c[c["symbol"] == "A"].iloc[1], c[c["symbol"] == "A"].iloc[0]  # newest first
+    assert first["qty"] == 20 and first["avg_cost"] == 105 and first["exit"] == pytest.approx(105)
+    assert first["cost"] == 2100 and first["value"] == pytest.approx(2100)
+    assert first["realized"] == pytest.approx(0) and first["commissions"] == 4
+    assert first["net_pct"] == pytest.approx(-4 / 2100) and first["days"] == 4
+    assert first["fills"] == 4
+    # realized matches the average-cost bookkeeping (75 on the trim, -75 on the rest)
+    assert c[c["symbol"] == "A"]["realized"].sum() == pytest.approx(
+        V.cost_basis(f).loc["A", "realized"]
+    )
+    assert second["qty"] == 4 and second["realized_pct"] == pytest.approx(0.1)
+    short = c[c["symbol"] == "B"].iloc[0]
+    assert short["qty"] == -4 and short["cost"] == -200 and short["value"] == -160
+    assert short["realized"] == pytest.approx(40) and short["realized_pct"] == pytest.approx(0.2)
+    assert short["commissions"] == pytest.approx(2 + 3 * 4 / 6)  # the flip fill's fee is split
+    sym = "SPY261218C00770000"
+    opt = V.closed_positions(
+        fills([("2026-11-02", sym, 2, 3.0, 0), ("2026-11-03", sym, -2, 4.5, 0)])
+    )
+    assert opt.iloc[0]["unit"] == "contracts" and opt.iloc[0]["realized"] == pytest.approx(300)
+    assert V.closed_positions(fills([])).empty
 
 
 def test_option_realized_pnl_uses_the_multiplier():
