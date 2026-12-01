@@ -105,14 +105,27 @@ def business_days_between(a: date, b: date) -> int:
     return int(len(pd.bdate_range(a + timedelta(days=1), b)))
 
 
-def observations(days: int = 14) -> dict:
-    root = config.data_dir() / "live" / "observations"
-    files = sorted(root.glob("*.jsonl"))[-days:]
-    per_day, last_event = [], None
-    for f in files:
-        kinds: dict[str, int] = {}
-        for line in f.read_text(encoding="utf-8").splitlines():
+_DAY_CACHE: dict[str, tuple[tuple[int, int], dict[str, int], dict | None]] = {}
+QUOTE_MARK = '"kind": "quote"'
+
+
+def _day_summary(path) -> tuple[dict[str, int], dict | None]:
+    """Event counts by kind and the day's last connection event, cached by (mtime, size): the
+    dashboard asks every minute and finished days never change. Quote lines (only in logs
+    written before quotes moved to Parquet) are counted without parsing them."""
+    st = path.stat()
+    key = (st.st_mtime_ns, st.st_size)
+    hit = _DAY_CACHE.get(str(path))
+    if hit and hit[0] == key:
+        return dict(hit[1]), hit[2]
+    kinds: dict[str, int] = {}
+    last = None
+    with path.open(encoding="utf-8") as src:
+        for line in src:
             if not line.strip():
+                continue
+            if QUOTE_MARK in line:
+                kinds["quote"] = kinds.get("quote", 0) + 1
                 continue
             try:
                 event = json.loads(line)
@@ -120,7 +133,27 @@ def observations(days: int = 14) -> dict:
                 continue
             kinds[event.get("kind", "?")] = kinds.get(event.get("kind", "?"), 0) + 1
             if event.get("kind") in {"connected", "connection_failed", "account"}:
-                last_event = event
+                last = event
+    _DAY_CACHE[str(path)] = (key, kinds, last)
+    return dict(kinds), last
+
+
+def observations(days: int = 14) -> dict:
+    from horizon_trader.execution.observe import quote_rows
+
+    root = config.data_dir() / "live" / "observations"
+    files = sorted(root.glob("*.jsonl"))[-days:]
+    per_day, last_event = [], None
+    for f in files:
+        kinds, last = _day_summary(f)
+        try:
+            quotes = quote_rows(root, f.stem)  # Parquet metadata only
+        except (OSError, ValueError):
+            quotes = 0
+        if quotes:
+            kinds["quote"] = kinds.get("quote", 0) + quotes
+        if last is not None:
+            last_event = last
         per_day.append({"date": f.stem, "kinds": kinds})
     return {"days": per_day, "last_connection": last_event}
 
