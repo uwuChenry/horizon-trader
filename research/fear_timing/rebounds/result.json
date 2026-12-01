@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "id": "research:fear_timing/rebounds",
+  "name": "Rebound signals, QQQ, and sizing instead of switching (2026-11-24)",
+  "kind": "research",
+  "status": "candidate",
+  "verdict": "No rule avoids most of a drawdown and also keeps most of the rebound; rebound signals usually fire before the low. Vol-managed sizing passes across Nasdaq-100/QQQ/S&P/SPY (QQQ since 2000: Sharpe 0.63 vs 0.35, -20% vs -81% DD) but narrowly; price-based switching is dead.",
+  "tags": [
+    "macro",
+    "etf",
+    "trend",
+    "volatility"
+  ],
+  "updated": "2026-11-24",
+  "start": "1950-01-03",
+  "end": "2026-11-23",
+  "report": "README.md",
+  "include": [
+    "*.md",
+    "*.csv"
+  ],
+  "code": [
+    "src/horizon_trader/macro/rebound.py",
+    "tests/test_rebound.py"
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "id": "research:fear_timing",
+  "name": "Buying fear: VIX spikes and CNN Fear & Greed as timing signals (2026-11-24)",
+  "kind": "research",
+  "status": "dead",
+  "verdict": "Not 'almost certain': SPY was up a year after 68% of first VIX>30 closes (82% of all days); all 15 pre-registered fear-in/greed-out rules lose to buy-and-hold.",
+  "tags": [
+    "macro",
+    "etf",
+    "sentiment"
+  ],
+  "updated": "2026-11-24",
+  "start": "1993-01-29",
+  "end": "2026-11-23",
+  "report": "README.md",
+  "include": [
+    "*.md",
+    "*.csv"
+  ],
+  "code": [
+    "src/horizon_trader/macro/fear_timing.py",
+    "tests/test_fear_timing.py"
+  ]
+}

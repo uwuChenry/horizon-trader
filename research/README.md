@@ -7,7 +7,7 @@ Each study is a folder: `README.md` (verdict first), `result.json` (status, verd
 tags, period, artifacts), an optional `protocol.md` written before the results, and
 small evidence files. Large data stays under `data/` and is referenced as `data:...`.
 
-**1** core · **4** candidate · **2** running · **2** inconclusive · **2** idea · **14** reference · **16** dead
+**1** core · **5** candidate · **2** running · **2** inconclusive · **2** idea · **14** reference · **19** dead
 
 ## Core: trading or forward-testing now
 
@@ -19,6 +19,7 @@ small evidence files. Large data stays under `data/` and is referenced as `data:
 
 | Study | Verdict | Period | Tags |
 |---|---|---|---|
+| [Rebound signals, QQQ, and sizing instead of switching (2026-11-24)](fear_timing/rebounds/README.md) | No rule avoids most of a drawdown and also keeps most of the rebound; rebound signals usually fire before the low. Vol-managed sizing passes across Nasdaq-100/QQQ/S&P/SPY (QQQ since 2000: Sharpe 0.63 vs 0.35, -20% vs -81% DD) but narrowly; price-based switching is dead. | 1950-01 to 2026-11 | macro, etf, trend, volatility |
 | [ORB experiments: what we tested and what we learned](orb_experiments/README.md) | Best realistic ORB: top-1, 1-ATR stop, stop-limit entry, Tiered. $5k: 12.2% CAGR, Sharpe 0.72, -22% DD, ~0 correlation to the book. Paper-trade before believing. |  | intraday, orb, stocks |
 | [Combining strategies: the daily book plus intraday sleeves](portfolio_mix/README.md) | Intraday sleeves are ~uncorrelated with the daily book. Overlaying them on one margin account lifts Sharpe (0.91 -> 1.00 with ORB); splitting $5k into pots hurts. |  | portfolio, intraday, daily |
 | [Risk parity as a replacement for the trend sleeve](risk_parity/README.md) | Risk parity: Sharpe 0.74 vs trend's 0.73 but only 0.59 correlated with momentum. Swapping it in for trend lifts the book from 0.82 to 0.87. Not switched on yet. |  | daily, etf, portfolio |
@@ -74,6 +75,9 @@ small evidence files. Large data stays under `data/` and is referenced as `data:
 | [Two internet indicator rules: 5-minute 12-EMA and EMA9 × VWAP](ema_vwap/README.md) | 12-EMA stop-and-reverse loses after costs; EMA9 x VWAP long-only passed on SPY only (1 of 16 tests). At $5k everything loses to the $0.35 minimum. |  | intraday, etf, indicators |
 | [Entry time of day for short swing trades](entry_timing/README.md) | For 1-5 day longs in high-beta tech (2021-26), buying at 9:35, noon or 15:00 makes no reliable difference (15:00 minus 9:35: -10 bp, +0.5 bp by half). Buying before the close beat waiting for the next open only in 2024+ (+21 bp, t 3.0). 15:00 entries are fine. | 2021-10 to 2026-11 | intraday, timing, etf, stocks |
 | [ETF ORB: QQQ, SPY, TQQQ, SPXL, UPRO, SOXL, SMH](etf_orb/README.md) | ORB on QQQ/SPY/leveraged ETFs, 2021-26: 19 of 21 lose at $5k with measured costs; buy-and-hold wins everywhere. |  | intraday, orb, etf |
+| [Buying fear: VIX spikes and CNN Fear & Greed as timing signals (2026-11-24)](fear_timing/README.md) | Not 'almost certain': SPY was up a year after 68% of first VIX>30 closes (82% of all days); all 15 pre-registered fear-in/greed-out rules lose to buy-and-hold. | 1993-01 to 2026-11 | macro, etf, sentiment |
+| [60-day trend filter on SPY/QQQ, long/cash and long/short (2026-11-24)](fear_timing/lookback60/README.md) | The 60-day rule halves SPY's drawdown but gives up 2.2 pts/yr, matching a static 72% SPY mix on return; too slow for fast crashes, 60 is a lucky spike on the lookback curve, and shorting makes it worse. | 1994-01 to 2026-11 | macro, etf, trend |
+| [Fear + momentum, long/short SPY timing (2026-11-24)](fear_timing/momentum/README.md) | 0 of 12 pre-registered fear/momentum timing rules beat SPY buy-and-hold in both halves; shorting made every rule worse, and F&G's rate of change adds little beyond price. | 1994-02 to 2026-11 | macro, etf, sentiment, trend |
 | [Gold vs the dollar: is the inverse relationship tradeable? (2026-09-25)](gold_dollar/README.md) | The same-day gold/dollar inverse link is real and stable, but none of 5 pre-registered trading tests passed. |  | macro, etf |
 | [IFVG: mechanical gap inversions on SPY and QQQ](ifvg/README.md) | All 12 mechanical IFVG variants on SPY/QQQ lose after Tiered fees and 1c slippage, in both 2021-23 and 2024-26. | 2021-10 to 2026-09 | intraday, etf, indicators |
 | [Multi-factor stock selection, Lazy Prices and learned weights (point-in-time top 200)](multifactor/README.md) | No composite beat the equal-weight point-in-time top 200 (2022-26); 2 of 3 pre-registered tests failed. Lazy Prices is the best single signal, not significant. |  | stocks, factors, fundamentals |

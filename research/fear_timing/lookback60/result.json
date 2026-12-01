@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "id": "research:fear_timing/lookback60",
+  "name": "60-day trend filter on SPY/QQQ, long/cash and long/short (2026-11-24)",
+  "kind": "research",
+  "status": "dead",
+  "verdict": "The 60-day rule halves SPY's drawdown but gives up 2.2 pts/yr, matching a static 72% SPY mix on return; too slow for fast crashes, 60 is a lucky spike on the lookback curve, and shorting makes it worse.",
+  "tags": [
+    "macro",
+    "etf",
+    "trend"
+  ],
+  "updated": "2026-11-24",
+  "start": "1994-01-28",
+  "end": "2026-11-23",
+  "report": "README.md",
+  "include": [
+    "*.md",
+    "*.csv"
+  ],
+  "code": [
+    "src/horizon_trader/macro/trend_lookback.py",
+    "tests/test_trend_lookback.py"
+  ]
+}

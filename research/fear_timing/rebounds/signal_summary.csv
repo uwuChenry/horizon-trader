@@ -1,0 +1,12 @@
+market,signal,episodes,after_bottom%,median_further_fall%,worst_further_fall%,median_rebound_captured%,median_firings
+S&P 500,A0 60-day return > 0,15,40.000,-16.709,-54.324,28.389,6.000
+S&P 500,A1 20-day return > 0,15,26.667,-14.214,-55.118,38.313,11.000
+S&P 500,A2 10% off the low,15,53.333,-10.004,-51.997,55.128,5.000
+S&P 500,A3 vol down a third,15,33.333,-15.346,-54.173,40.183,4.000
+S&P 500,A4 above 50-day avg,15,40.000,-15.920,-55.118,31.596,6.000
+S&P 500,A5 VIX 25% off its high,8,25.000,-12.129,-54.324,40.611,5.000
+Nasdaq-100,A0 60-day return > 0,8,62.500,-3.517,-78.346,47.312,3.000
+Nasdaq-100,A1 20-day return > 0,8,37.500,-15.296,-77.090,43.353,5.000
+Nasdaq-100,A2 10% off the low,8,37.500,-12.385,-77.202,57.570,4.000
+Nasdaq-100,A3 vol down a third,8,50.000,-7.260,-79.732,42.722,2.000
+Nasdaq-100,A4 above 50-day avg,8,62.500,-2.400,-81.251,39.971,2.500

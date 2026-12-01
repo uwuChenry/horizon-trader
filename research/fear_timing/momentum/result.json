@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "id": "research:fear_timing/momentum",
+  "name": "Fear + momentum, long/short SPY timing (2026-11-24)",
+  "kind": "research",
+  "status": "dead",
+  "verdict": "0 of 12 pre-registered fear/momentum timing rules beat SPY buy-and-hold in both halves; shorting made every rule worse, and F&G's rate of change adds little beyond price.",
+  "tags": [
+    "macro",
+    "etf",
+    "sentiment",
+    "trend"
+  ],
+  "updated": "2026-11-24",
+  "start": "1994-02-01",
+  "end": "2026-11-23",
+  "report": "README.md",
+  "include": [
+    "*.md",
+    "*.csv"
+  ],
+  "code": [
+    "src/horizon_trader/macro/fear_momentum.py",
+    "tests/test_fear_momentum.py"
+  ]
+}
