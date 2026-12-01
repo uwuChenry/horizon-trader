@@ -1,0 +1,10 @@
+setup,variant,CAGR,Sharpe_excess,Sharpe_rf0,max_DD,Sharpe_excess_h1,Sharpe_excess_h2,costs_paid,final,PASS
+"$15k, $0 commission",SPY buy & hold,0.1086,0.5499,0.6214,-0.5192,0.4201,0.6876,,,
+"$15k, $0 commission",V0 current book,0.0643,0.6404,0.8162,-0.1122,0.7193,0.5686,26.1003,48658.9388,
+"$15k, $0 commission",V1 risk parity for trend,0.0657,0.6791,0.8615,-0.1114,0.7374,0.6275,24.5688,49939.3734,True
+"$15k, $0 commission",V2 vol-managed QQQ,0.0683,0.6787,0.8521,-0.1088,0.7628,0.6028,28.2577,52227.8568,True
+"$15k, $0 commission",V3 both,0.0696,0.7181,0.8984,-0.1064,0.7784,0.6652,26.5376,53449.3763,True
+"$5k, IBKR Tiered",V0 current book,0.0606,0.5970,0.7728,-0.1146,0.6619,0.5374,537.6893,15194.6767,
+"$5k, IBKR Tiered",V1 risk parity for trend,0.0625,0.6398,0.8220,-0.1135,0.6827,0.6010,467.6867,15726.2284,
+"$5k, IBKR Tiered",V2 vol-managed QQQ,0.0646,0.6366,0.8100,-0.1092,0.7066,0.5730,552.4869,16325.4319,
+"$5k, IBKR Tiered",V3 both,0.0666,0.6817,0.8620,-0.1072,0.7297,0.6393,479.1106,16888.4625,

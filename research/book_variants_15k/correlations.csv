@@ -1,0 +1,9 @@
+variant,,position_momentum,position_trend,position_volmanaged,swing_meanrev,position_riskparity
+V0 current book,position_momentum,1.000,0.850,0.632,0.382,
+V0 current book,position_trend,0.850,1.000,0.700,0.381,
+V0 current book,position_volmanaged,0.632,0.700,1.000,0.485,
+V0 current book,swing_meanrev,0.382,0.381,0.485,1.000,
+V3 both,position_momentum,1.000,,0.626,0.382,0.590
+V3 both,position_riskparity,0.590,,0.479,0.235,1.000
+V3 both,position_volmanaged,0.626,,1.000,0.484,0.479
+V3 both,swing_meanrev,0.382,,0.484,1.000,0.235

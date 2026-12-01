@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "id": "research:book_upgrade_15k",
+  "name": "Upgrading the book in four steps at $15k, $0 commission (2026-11-24)",
+  "kind": "research",
+  "status": "candidate",
+  "verdict": "Re-scored with idle cash credited: dropping RSI(2) now fails (Sharpe 0.767 vs 0.781 with it), risk-sizing sleeves fails, 1.5x leverage passes (10.5% CAGR, -20% max DD); ORB + QQQ noise overlays take 2021-26 from 0.48 to 1.70 but in-sample.",
+  "tags": [
+    "portfolio",
+    "etf",
+    "intraday",
+    "leverage"
+  ],
+  "updated": "2026-11-24",
+  "start": "2008-01-01",
+  "end": "2026-11-23",
+  "report": "README.md",
+  "include": [
+    "*.md",
+    "*.csv",
+    "*.py"
+  ],
+  "code": [
+    "research/book_upgrade_15k/run_steps.py",
+    "config/experiments/riskparity_volmanaged_qqq.yaml"
+  ]
+}

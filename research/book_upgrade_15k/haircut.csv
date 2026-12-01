@@ -1,0 +1,4 @@
+step,CAGR,Sharpe,vol,max_DD,Sharpe_h1,CAGR_h1,Sharpe_h2,CAGR_h2
+"S4 + both, intraday edge x1",0.5372,1.6520,0.2567,-0.1416,1.4341,0.4102,1.7969,0.6377
+"S4 + both, intraday edge x0.5",0.2839,0.9496,0.2567,-0.1856,0.6703,0.1777,1.1315,0.3678
+"S4 + both, intraday edge x0",0.0721,0.2472,0.2567,-0.2548,-0.0936,-0.0165,0.4661,0.1423

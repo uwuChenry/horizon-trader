@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "id": "research:book_variants_15k",
+  "name": "Daily book variants at $15k and $0 commission (2026-11-24)",
+  "kind": "research",
+  "status": "candidate",
+  "verdict": "Risk parity for trend plus vol-managed QQQ for SPY lifts the book's Sharpe 0.64 -> 0.72 (0.71 -> 0.78 with idle cash credited at T-bills), both halves, both cost setups; consistent but within noise.",
+  "tags": [
+    "portfolio",
+    "etf",
+    "volatility"
+  ],
+  "updated": "2026-11-24",
+  "start": "2008-01-01",
+  "end": "2026-11-23",
+  "report": "README.md",
+  "include": [
+    "*.md",
+    "*.csv",
+    "*.py"
+  ],
+  "code": [
+    "research/book_variants_15k/compare.py",
+    "config/experiments/volmanaged_qqq.yaml",
+    "config/experiments/riskparity_volmanaged_qqq.yaml"
+  ]
+}

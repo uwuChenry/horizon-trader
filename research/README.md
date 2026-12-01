@@ -7,7 +7,7 @@ Each study is a folder: `README.md` (verdict first), `result.json` (status, verd
 tags, period, artifacts), an optional `protocol.md` written before the results, and
 small evidence files. Large data stays under `data/` and is referenced as `data:...`.
 
-**1** core · **5** candidate · **2** running · **3** inconclusive · **2** idea · **14** reference · **19** dead
+**1** core · **7** candidate · **2** running · **3** inconclusive · **2** idea · **14** reference · **19** dead
 
 ## Core: trading or forward-testing now
 
@@ -19,6 +19,8 @@ small evidence files. Large data stays under `data/` and is referenced as `data:
 
 | Study | Verdict | Period | Tags |
 |---|---|---|---|
+| [Upgrading the book in four steps at $15k, $0 commission (2026-11-24)](book_upgrade_15k/README.md) | Re-scored with idle cash credited: dropping RSI(2) now fails (Sharpe 0.767 vs 0.781 with it), risk-sizing sleeves fails, 1.5x leverage passes (10.5% CAGR, -20% max DD); ORB + QQQ noise overlays take 2021-26 from 0.48 to 1.70 but in-sample. | 2008-01 to 2026-11 | portfolio, etf, intraday, leverage |
+| [Daily book variants at $15k and $0 commission (2026-11-24)](book_variants_15k/README.md) | Risk parity for trend plus vol-managed QQQ for SPY lifts the book's Sharpe 0.64 -> 0.72 (0.71 -> 0.78 with idle cash credited at T-bills), both halves, both cost setups; consistent but within noise. | 2008-01 to 2026-11 | portfolio, etf, volatility |
 | [Rebound signals, QQQ, and sizing instead of switching (2026-11-24)](fear_timing/rebounds/README.md) | No rule avoids most of a drawdown and also keeps most of the rebound; rebound signals usually fire before the low. Vol-managed sizing passes across Nasdaq-100/QQQ/S&P/SPY (QQQ since 2000: Sharpe 0.63 vs 0.35, -20% vs -81% DD) but narrowly; price-based switching is dead. | 1950-01 to 2026-11 | macro, etf, trend, volatility |
 | [ORB experiments: what we tested and what we learned](orb_experiments/README.md) | Best realistic ORB: top-1, 1-ATR stop, stop-limit entry, Tiered. $5k: 12.2% CAGR, Sharpe 0.72, -22% DD, ~0 correlation to the book. Paper-trade before believing. |  | intraday, orb, stocks |
 | [Combining strategies: the daily book plus intraday sleeves](portfolio_mix/README.md) | Intraday sleeves are ~uncorrelated with the daily book. Overlaying them on one margin account lifts Sharpe (0.91 -> 1.00 with ORB); splitting $5k into pots hurts. |  | portfolio, intraday, daily |
