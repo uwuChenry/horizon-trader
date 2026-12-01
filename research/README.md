@@ -49,7 +49,7 @@ small evidence files. Large data stays under `data/` and is referenced as `data:
 
 | Study | Verdict | Period | Tags |
 |---|---|---|---|
-| [Arbitrage, parity and where returns actually come from](arbitrage_and_edges/README.md) | Q&A: why prediction-market, crypto and put-call parity gaps usually pay for a cost or a risk, and what mid-horizon quant funds run. |  | survey |
+| [Arbitrage, parity and where returns actually come from](arbitrage_and_edges/README.md) | Q&A: why prediction-market, crypto and put-call parity gaps usually pay for a cost or a risk, what mid-horizon quant funds run, and what mid-frequency firms (Quadrature-style) do and which parts fit a $5k account. |  | survey |
 | [Alpaca paper versus IBKR Pro live execution](execution_realism/README.md) | Alpaca paper fills at the NBBO with no latency, impact or queue position: good for testing order handling, not proof that an intraday edge survives live. |  | execution, alpaca, ibkr |
 | [How the system works: the daily book, QQQ noise, and execution](how_it_works/README.md) | Plain-language walkthrough of the daily book, QQQ noise momentum and execution. |  | daily, execution |
 | [How much leverage on semiconductors is too much? SMH vs SOXL vs SMH on margin](leverage/README.md) | Growth-optimal leverage on SMH is ~1x from 2000 (2.4-2.9x from 2010). More than ~1.5x on a semis-only position is too much; SOXL trails 3x SMH. |  | leverage, etf |

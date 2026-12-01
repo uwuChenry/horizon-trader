@@ -123,6 +123,91 @@ This repo saw the same decay in ORB and noise-area momentum.
 - **What a small account can do that funds can't:** no benchmark, no redemptions, patience,
   and it can use capacity too small to interest a fund.
 
+## What mid-frequency firms do (Quadrature and similar)
+
+Mid-frequency means holding periods from minutes to a few days. That's too slow to need a
+latency race and too fast to be a monthly factor fund. Examples: Quadrature (London, founded
+2008 by Greg Skinner and Suneil Setiya, ~$8.4bn AUM per
+[Wikipedia](https://en.wikipedia.org/wiki/Quadrature_Capital), ~£2.2bn revenue in the year to
+January 2026 per its UK accounts via
+[Hedgeweek](https://www.hedgeweek.com/quadrature-pays-360m-dividend-after-ninefold-profit-surge/)),
+Qube, Squarepoint, G-Research, PDT. These firms publish almost nothing. Quadrature's holding
+periods aren't public, so what follows describes the general style, not that firm's book.
+
+**How it works.** The alpha is only one of five parts:
+1. **Forecasts:** thousands of weak predictions of each stock's *residual* return (after market,
+   sector and style factors) over the next minutes to days. Typical inputs:
+   - short-term reversal after moves with no news, which pays for supplying liquidity
+   - order-flow and order-book imbalance, volume surprises
+   - lead-lag: the sector ETF, futures and peers move first and laggards catch up
+   - intraday seasonality: a stock's return in one half-hour slot predicts the same slot on
+     later days for weeks ([Heston, Korajczyk & Sadka, *JF* 2010](https://arxiv.org/pdf/1005.3535.pdf))
+   - overnight vs intraday returns ([Lou, Polk & Skouras, *JFE* 2019](https://personal.lse.ac.uk/polk/research/TugOfWar.pdf))
+   - predictable flows: index rebalances, month-end, leveraged-ETF and option-hedging trades
+     near the close ([Baltussen, Da, Lammers & Martens, *JFE* 2021](https://academicweb.nd.edu/~zda/intramom.pdf))
+   - events read quickly: earnings, analyst revisions, news text
+2. **Risk model:** keeps the book neutral to the market, sectors and styles, so P&L comes from
+   the residual.
+3. **Optimizer with a cost model:** trades only partway toward a target that already accounts
+   for how fast each forecast decays ([Gârleanu & Pedersen, *JF* 2013](https://www.nber.org/papers/w15205)).
+4. **In-house execution:** posts limit orders when the forecast allows, earning the spread
+   instead of paying it. Alpha per trade is a few bps to ~20 bps and costs are the same order
+   of magnitude, so execution is half the edge.
+5. **Financing and plumbing:** borrow on thousands of names, 4-8x gross leverage, tick and
+   depth data, and a simulator with realistic fills.
+
+**Why the Sharpe is high and the capacity small.** IR ≈ IC × √breadth. Re-forecasting 2,000
+names every day gives ~500,000 bets a year (√ ≈ 700). Five names a day gives ~1,250 (√ ≈ 35).
+At the same IC that's about 20x the information ratio, before correlation between bets (which
+shrinks both). Market impact grows with size, so capacity stops at a few billion. Firms like
+these hand back outside money instead of growing.
+
+**The cost gap at $5k.** A $1,000 position at Tiered pays the $0.35 minimum plus fees, ≈ 3.8
+bps per side, or ~8-9 bps per round trip including the spread. A fund pays ~1-2 bps, and less
+than zero when its passive orders earn the spread. A 10-bp signal that pays a fund leaves
+nothing here. This repo hit the same wall with weekly reversal ($11k of commissions on $5k),
+the 12-EMA rule and SPY noise area (the $1 minimum ate most of the gross).
+
+**What a small account can borrow:**
+1. **Capacity edges:** strategies too small for a fund. ORB on Stocks in Play is one, because
+   one small stock's opening range can't absorb $100M. It's the best intraday candidate here.
+2. **Execution:** auctions (MOO/MOC fill at a single print, with no spread to cross),
+   stop-limit entries, and measured fills. Slippage moved ORB's Sharpe more than any parameter
+   did.
+3. **Reversal done the way the papers do it** (untested): measure the move against the sector,
+   trade only moves without news ([Chan, *JFE* 2003](https://econpapers.repec.org/RePEc:eee:jfinec:v:70:y:2003:i:2:p:223-260);
+   [Da, Liu & Schaumburg, *Mgmt Sci* 2014](https://www.newyorkfed.org/research/staff_reports/sr513.html)),
+   and expect it to be stronger when VIX is high ([Nagel, *RFS* 2012](https://www.nber.org/papers/w17653)).
+   It can be backtested on Massive daily data, using SEC 8-K filing dates to flag news. The
+   costs need a $0-commission broker or larger positions. An LLM news/no-news label would be
+   a natural addition, as a forward test only.
+4. **Overnight vs intraday split** (untested): trade only at the opening and closing auctions
+   (Lou, Polk & Skouras).
+
+**Out of reach:** latency, queue position and maker rebates, depth-of-book history, cheap
+borrow across thousands of names, market-neutral leverage, and breadth.
+
+### Does a $0-commission broker fix the cost gap?
+Mostly, for liquid large caps. A broker paid for order flow (Alpaca routes to Virtu, Citadel
+Securities and Jane Street per its [Rule 606 report](https://files.alpaca.markets/disclosures/library/SEC+606a1+-+2026Q1.pdf))
+doesn't mean a wider spread on small marketable orders. In 85,000 simultaneous market orders
+([Schwarz, Barber, Huang, Jorion & Odean, *JF* 2025](https://papers.ssrn.com/abstract=4189239)),
+the PFOF brokers' fills got *more* price improvement than IBKR Pro's exchange routing (about 27-47%
+of the quoted spread vs 19%, figures as reported by Barron's). The big differences were between
+brokers, because wholesalers price each broker's flow differently, and PFOF didn't explain them.
+Wholesalers pay for retail flow because, on average, it doesn't predict short-term prices.
+- **What changes:** with no per-order minimum and fractional shares, a $5k account can hold
+  50+ names, so breadth comes back. A round trip in a mega cap costs part of the spread plus
+  the SEC fee on the sell (~0.2 bps), which is close to what a fund pays to take liquidity.
+- **What it doesn't fix:** sub-bp edges (the 12-EMA rule still lost at $0 because SEC fees
+  alone exceeded its edge, research/ema_vwap), shorting (Alpaca: easy-to-borrow only, so no
+  market-neutral book), and passive fills (no routing control, no rebates).
+- **Fractional orders** are day orders only: market, limit, stop, stop-limit; no opening or
+  closing auction orders ([Alpaca docs](https://docs.alpaca.markets/docs/fractional-trading)).
+- **Unmeasured:** Alpaca wasn't in the Schwarz et al. study, and paper fills are simulated.
+  Small live fills compared with the observer's IBKR NBBO at the same second would measure it.
+  The owner's country's fees, margin and shorting at Alpaca are also unverified.
+
 ## "Why not let a model learn the weights?"
 
 It can, and big funds do: [Gu, Kelly & Xiu 2020](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=3159577)

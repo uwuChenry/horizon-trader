@@ -4,11 +4,11 @@
   "name": "Arbitrage, parity and where returns actually come from",
   "kind": "note",
   "status": "reference",
-  "verdict": "Q&A: why prediction-market, crypto and put-call parity gaps usually pay for a cost or a risk, and what mid-horizon quant funds run.",
+  "verdict": "Q&A: why prediction-market, crypto and put-call parity gaps usually pay for a cost or a risk, what mid-horizon quant funds run, and what mid-frequency firms (Quadrature-style) do and which parts fit a $5k account.",
   "tags": [
     "survey"
   ],
-  "updated": "2026-10-01",
+  "updated": "2026-11-17",
   "report": "README.md",
   "include": [
     "*.md"
