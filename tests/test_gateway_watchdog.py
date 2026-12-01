@@ -22,13 +22,28 @@ def data(tmp_path, monkeypatch):
 
 
 class FakeIB:
-    def __init__(self, answer=True, accounts=("DU1",)):
+    def __init__(self, answer=True, accounts=("DU1",), history=True, scanner=True):
         self.answer, self.accounts, self.disconnected = answer, list(accounts), False
+        self.history, self.scanner, self.data_calls = history, scanner, []
 
     def reqCurrentTime(self):
         if not self.answer:
             raise TimeoutError()
         return "2026-11-11 10:00:00"
+
+    def reqHistoricalData(self, contract, *a):
+        self.data_calls.append("history")
+        if self.history is None:
+            return []
+        if not self.history:
+            raise TimeoutError()
+        return ["bar"]
+
+    def reqScannerData(self, sub):
+        self.data_calls.append("scanner")
+        if not self.scanner:
+            raise TimeoutError()
+        return []  # zero rows still counts as an answer
 
     def managedAccounts(self):
         return self.accounts
@@ -48,6 +63,43 @@ def test_probe_needs_an_answer_not_just_a_connection():
     assert not ok and "no API connection" in detail
     ok, _ = W.probe(connect=lambda readonly, client_id: FakeIB(accounts=("U123",)))
     assert not ok  # never accept a live account
+
+
+def test_data_probe_catches_a_hung_scanner_history_farm():
+    # 2026-11-25: time and quotes answered, scanner + historical bars timed out all morning
+    hung = FakeIB(history=False, scanner=False)
+    ok, detail = W.probe(connect=lambda readonly, client_id: hung, data=True)
+    assert not ok and "historical bars failed" in detail and "scanner failed" in detail
+    assert hung.disconnected
+    ok, detail = W.probe(connect=lambda readonly, client_id: FakeIB(scanner=False), data=True)
+    assert not ok and "scanner failed" in detail and "historical" not in detail
+    ok, detail = W.probe(connect=lambda readonly, client_id: FakeIB(history=None), data=True)
+    assert not ok and "empty" in detail
+    healthy = FakeIB()
+    ok, detail = W.probe(connect=lambda readonly, client_id: healthy, data=True)
+    assert ok and "history + scanner OK" in detail and healthy.data_calls == ["history", "scanner"]
+    plain = FakeIB(history=False, scanner=False)
+    ok, _ = W.probe(connect=lambda readonly, client_id: plain)  # outside the window
+    assert ok and plain.data_calls == []
+    live = FakeIB(accounts=("U123",))
+    ok, _ = W.probe(connect=lambda readonly, client_id: live, data=True)
+    assert not ok and live.data_calls == []  # no data requests on a non-paper login
+
+
+def test_data_window_is_pre_open_on_trading_days_only():
+    assert W.data_window(at("08:00", "2026-11-25")) and W.data_window(at("09:14", "2026-11-25"))
+    assert not W.data_window(at("07:55", "2026-11-25"))
+    assert not W.data_window(at("09:15", "2026-11-25"))  # runners connect from 09:20
+    assert not W.data_window(at("08:30", "2026-11-28"))  # Saturday
+    assert not W.data_window(at("08:30", "2026-11-26"))  # Thanksgiving
+
+
+def test_run_once_probes_data_only_in_the_window(data, monkeypatch):
+    seen = []
+    monkeypatch.setattr(W, "probe", lambda data=False: seen.append(data) or (True, "ok"))
+    W.run_once(now=at("08:30", "2026-11-25"), notifier=lambda *a: None)
+    W.run_once(now=at("10:30", "2026-11-25"), notifier=lambda *a: None)
+    assert seen == [True, False]
 
 
 def test_two_failures_then_restart_then_grace_then_limit():

@@ -8,6 +8,7 @@ cannot place orders. The order-placing Broker adapter comes next (phase 4).
 
 from __future__ import annotations
 
+import math
 import os
 import time
 from datetime import datetime
@@ -48,13 +49,31 @@ def connect(readonly: bool = True, client_id: int | None = None) -> IB:
     return ib
 
 
-def market_data_blocked(ib, symbol: str = "SPY", wait: float = 6.0) -> bool:
-    """True when IBKR refuses a quote with error 10197 (a live login holds the data).
+def _marker(today=None):
+    from horizon_trader.config import data_dir
 
-    Used to classify a timeout after the fact; any failure of the probe itself returns
-    whether 10197 was seen so far (False), so the caller re-raises its original error."""
+    today = today or datetime.now(ZoneInfo("America/New_York")).date()
+    return data_dir() / "logs" / f"{today}-ibkr-10197.alerted"
+
+
+def _priced(ticker) -> bool:
+    prices = (getattr(ticker, k, None) for k in ("bid", "ask", "last"))
+    return any(isinstance(p, (int, float)) and math.isfinite(p) and p > 0 for p in prices)
+
+
+def market_data_blocked(ib, symbol: str = "SPY", wait: float = 6.0, today=None) -> str:
+    """Why IBKR market data looks taken by a live login (error 10197), or "" if it doesn't.
+
+    Used to classify a timeout after the fact, in market hours. IBKR does not answer a new
+    request with 10197 right away: it re-sends it every 6-16 minutes (2026-11-20: 09:24, then
+    09:40, 09:46, ...), so a short probe alone misses it. In order: another job already saw
+    10197 today (the alert marker); 10197 arrives on a SPY quote; the SPY subscription is
+    accepted but no price arrives at all. A failing probe (stuck Gateway) returns "", so the
+    caller re-raises its original error."""
     from ib_async import Stock
 
+    if _marker(today).exists():
+        return f"10197 already seen today ({_marker(today).name})"
     seen: list[int] = []
 
     def on_error(req_id, code, *rest):
@@ -65,25 +84,26 @@ def market_data_blocked(ib, symbol: str = "SPY", wait: float = 6.0) -> bool:
     stock = Stock(symbol, "SMART", "USD")
     try:
         ib.qualifyContracts(stock)
-        ib.reqMktData(stock, "", False, False)
+        ticker = ib.reqMktData(stock, "", False, False)
         deadline = time.monotonic() + wait
-        while not seen and time.monotonic() < deadline:
+        while not seen and not _priced(ticker) and time.monotonic() < deadline:
             ib.sleep(0.25)
         ib.cancelMktData(stock)
     except Exception:  # noqa: BLE001 - a stuck Gateway: let the caller raise its own error
-        pass
+        return f"10197 on a {symbol} quote" if seen else ""
     finally:
         ib.errorEvent -= on_error
-    return bool(seen)
+    if seen:
+        return f"10197 on a {symbol} quote"
+    if not _priced(ticker):
+        return f"no {symbol} price in {wait:g} s"
+    return ""
 
 
 def alert_market_data_in_use(where: str, send=None, today=None) -> bool:
     """One urgent alert per day (marker data/logs/<date>-ibkr-10197.alerted), whichever job
     sees it first. Returns True if this call raised the alert. Never raises."""
-    from horizon_trader.config import data_dir
-
-    today = today or datetime.now(ZoneInfo("America/New_York")).date()
-    marker = data_dir() / "logs" / f"{today}-ibkr-10197.alerted"
+    marker = _marker(today)
     try:
         marker.parent.mkdir(parents=True, exist_ok=True)
         with open(marker, "x", encoding="utf-8") as f:  # atomic: only the first caller wins
@@ -94,7 +114,7 @@ def alert_market_data_in_use(where: str, send=None, today=None) -> bool:
         print(f"(10197 marker not written: {exc!r})", flush=True)
     title = "IBKR paper data blocked: a live IBKR login is using it"
     body = (
-        f"{where} got error 10197 (no market data during competing live session).\n"
+        f"Seen by {where} (error 10197: no market data during competing live session).\n"
         "A live IBKR session (TWS, IBKR Desktop or the phone app) holds the market data the "
         "paper Gateway shares. While it stays logged in: ORB skips the day, option chains fall "
         "back to Yahoo (delayed, no greeks), QQQ noise and the contest trader use Alpaca IEX.\n"

@@ -57,6 +57,7 @@ CLIENT_ID = 21
 NY = "America/New_York"
 SCAN = ("SCAN_stVolumeVsAvg5min_DESC", "CORP")
 SCAN_AT = "09:35:05"
+SCANNER_DOWN_NOTE = "IBKR scanner timed out twice with quotes flowing (Gateway scanner farm hung)"
 ENTRY_CUTOFF = "15:44:00"
 EXIT_AT = "15:45:00"  # NYSE/Nasdaq take MOC orders until 15:50
 FLAT_CHECK = "16:01:00"
@@ -252,17 +253,32 @@ def scan_and_plan(ib, day: date, feats: pd.DataFrame, equity: float, log: dict):
 
     _wait_until(day, SCAN_AT, ib)
     ib.RequestTimeout = 30
-    try:
-        symbols = run_scan(ib, *SCAN)
-    except TimeoutError:
-        if not ibkr.market_data_blocked(ib):
-            raise
-        # No honest fallback: a 1-exchange (IEX) or 15-minute-delayed scan would pick a
-        # different stock than the rule under test. Skip cleanly; orb_alpaca reads this too.
-        log["decision"] = f"skipped: {ibkr.DATA_IN_USE_NOTE}"
-        print(log["decision"], flush=True)
-        ibkr.alert_market_data_in_use("ORB scanner (09:35)")
-        return None, None
+    for attempt in (1, 2):
+        try:
+            symbols = run_scan(ib, *SCAN)
+            break
+        except TimeoutError:
+            if why := ibkr.market_data_blocked(ib):
+                # No honest fallback: a 1-exchange (IEX) or 15-minute-delayed scan would pick
+                # a different stock than the rule under test. Skip cleanly; orb_alpaca reads
+                # this too.
+                log["decision"] = f"skipped: {ibkr.DATA_IN_USE_NOTE} ({why})"
+                print(log["decision"], flush=True)
+                ibkr.alert_market_data_in_use(f"ORB scanner (09:35; {why})")
+                return None, None
+            if attempt == 2:
+                # 2026-11-18 and 11-25: the Gateway's scanner/history farm hung while quotes
+                # flowed; a Gateway restart fixed it (the watchdog now probes it pre-open).
+                # A later scan is a different rule, so skip the day cleanly and say why;
+                # orb_alpaca reads the decision instead of repeating the dead scan.
+                log["decision"] = f"skipped: {SCANNER_DOWN_NOTE}"
+                print(log["decision"], flush=True)
+                alert("ORB skipped: IBKR scanner not answering",
+                      f"{SCANNER_DOWN_NOTE}.\nQuotes still flow, so it isn't a live login "
+                      "(10197). Restart IB Gateway (or wait for the watchdog) before relying "
+                      "on scanners or historical bars today.")  # fmt: skip
+                return None, None
+            print("scanner timed out with market data flowing; retrying once", flush=True)
     log["scanner"] = {"at": pd.Timestamp.now(tz=NY), "symbols": symbols}
     contracts = [c for c in ib.qualifyContracts(*[Stock(s, "SMART", "USD") for s in symbols]) if c]
     bars = fetch_or_bars(ib, contracts)
