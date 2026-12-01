@@ -1,0 +1,52 @@
+
+===== SPY 0DTE, 9:35 -> 15:50, 1261 days 2021-11-15 to 2026-11-23, IV 1d x intraday; up 53.4%, mean |move| 0.60%
+  shares 1x long/short: breakeven q 0.512; q=0.55 earns +11.4%/yr before compounding
+   strike          exit  premium_today  right_R  wrong_R  stopped_when_right  breakeven_q  $/yr@0.50  $/yr@0.55  $/yr@0.60  $sd/yr
+      ATM hold to 15:50            239    0.753   -0.985               0.000        0.567     -5,855       -489      4,876   5,855
+      ATM    stop 0.5sd            239    0.538   -0.719               0.224        0.572     -4,382       -509      3,364   5,356
+ITM 0.5sd hold to 15:50            430    0.675   -0.835               0.000        0.553     -7,358        917      9,191   7,450
+ITM 0.5sd    stop 0.5sd            430    0.459   -0.566               0.224        0.552     -4,807        767      6,341   6,491
+  ITM 1sd hold to 15:50            676    0.518   -0.623               0.000        0.546     -8,128      1,746     11,621   8,640
+  ITM 1sd    stop 0.5sd            676    0.341   -0.415               0.224        0.549     -5,276      1,215      7,706   7,172
+
+===== QQQ 0DTE, 9:35 -> 15:50, 1259 days 2021-11-15 to 2026-11-23, IV 1d x intraday; up 52.8%, mean |move| 0.83%
+  shares 1x long/short: breakeven q 0.509; q=0.55 earns +17.1%/yr before compounding
+   strike          exit  premium_today  right_R  wrong_R  stopped_when_right  breakeven_q  $/yr@0.50  $/yr@0.55  $/yr@0.60  $sd/yr
+      ATM hold to 15:50            268    0.953   -0.987               0.000        0.509       -227      6,433     13,093   7,031
+      ATM    stop 0.5sd            268    0.698   -0.676               0.243        0.492      1,666      6,385     11,104   6,368
+ITM 0.5sd hold to 15:50            483    0.791   -0.850               0.000        0.518     -2,630      7,400     17,429   8,790
+ITM 0.5sd    stop 0.5sd            483    0.545   -0.542               0.243        0.499        938      7,579     14,221   7,596
+  ITM 1sd hold to 15:50            758    0.590   -0.654               0.000        0.526     -5,276      6,729     18,733  10,163
+  ITM 1sd    stop 0.5sd            758    0.391   -0.410               0.243        0.512       -689      7,027     14,743   8,376
+
+== Part B: journal 1-day calls vs the target day's 9:35 -> 15:50 move ==
+      date  tk  dir  cc_hit  oc_ret  oc_hit
+2026-11-05 SPY down       0 +0.0017       0
+2026-11-06 SPY   up       1 +0.0146       1
+2026-11-09 SPY   up       0 +0.0016       1
+2026-11-10 SPY down       0 +0.0049       0
+2026-11-11 SPY down       1 +0.0022       0
+2026-11-12 SPY down       1 -0.0062       1
+2026-11-13 SPY   up       0 -0.0114       0
+2026-11-16 SPY down       1 -0.0096       1
+2026-11-17 SPY down       1 -0.0041       1
+2026-11-18 SPY down       1 -0.0299       1
+2026-11-19 SPY down       1 -0.0253       1
+2026-11-20 SPY   up       1 +0.0078       1
+2026-11-05 QQQ down       0 +0.0014       0
+2026-11-06 QQQ   up       1 +0.0226       1
+2026-11-09 QQQ   up       0 +0.0017       1
+2026-11-10 QQQ down       0 +0.0057       0
+2026-11-11 QQQ down       1 +0.0057       0
+2026-11-12 QQQ down       1 -0.0094       1
+2026-11-13 QQQ down       1 -0.0092       1
+2026-11-16 QQQ down       1 -0.0098       1
+2026-11-17 QQQ down       0 -0.0014       1
+2026-11-18 QQQ down       1 -0.0410       1
+2026-11-19 QQQ down       1 -0.0333       1
+2026-11-20 QQQ   up       1 +0.0067       1
+close-to-close hit 67%, open-to-15:50 hit 71% (n=24, 12 days)
+
+== Part C: where the return came from, Nov 2021 onward (Massive daily, unadjusted) ==
+  SPY: overnight +6.5%/yr (up 55% of nights), 9:30-16:00 +2.4%/yr (up 53% of days); overnight includes ex-dividend drops
+  QQQ: overnight +9.7%/yr (up 54% of nights), 9:30-16:00 +0.8%/yr (up 53% of days); overnight includes ex-dividend drops

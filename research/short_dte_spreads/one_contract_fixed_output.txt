@@ -1,0 +1,20 @@
+== SPY: one contract a day, 1260 days, IV mode 1d ==
+  ATM      hold       | q=0.50: $-5,311/yr, worst DD $-35,464, hit $2.5k 99%, hit $0 97% | q=0.55: $+1,918/yr, worst DD $-18,432, hit $2.5k 67%, hit $0 47% | q=0.60: $+9,017/yr, worst DD $-11,472, hit $2.5k 26%, hit $0 8%
+  ATM      stop 0.5sd | q=0.50: $-1,444/yr, worst DD $-20,710, hit $2.5k 89%, hit $0 77% | q=0.55: $+4,115/yr, worst DD $-11,987, hit $2.5k 44%, hit $0 19% | q=0.60: $+9,513/yr, worst DD $-8,195, hit $2.5k 17%, hit $0 3%
+  ITM 1sd  hold       | q=0.50: $-5,865/yr, worst DD $-44,362, hit $2.5k 98%, hit $0 97% | q=0.55: $+7,209/yr, worst DD $-18,064, hit $2.5k 72%, hit $0 54% | q=0.60: $+20,329/yr, worst DD $-10,840, hit $2.5k 42%, hit $0 18%
+  ITM 1sd  stop 0.5sd | q=0.50: $  -545/yr, worst DD $-25,021, hit $2.5k 89%, hit $0 79% | q=0.55: $+8,800/yr, worst DD $-12,456, hit $2.5k 54%, hit $0 28% | q=0.60: $+17,944/yr, worst DD $-8,760, hit $2.5k 30%, hit $0 9%
+== QQQ: one contract a day, 1260 days, IV mode 1d ==
+  ATM      hold       | q=0.50: $+2,715/yr, worst DD $-21,230, hit $2.5k 70%, hit $0 50% | q=0.55: $+11,718/yr, worst DD $-13,194, hit $2.5k 24%, hit $0 7% | q=0.60: $+20,546/yr, worst DD $-8,838, hit $2.5k 10%, hit $0 1%
+  ATM      stop 0.5sd | q=0.50: $+7,290/yr, worst DD $-13,048, hit $2.5k 41%, hit $0 18% | q=0.55: $+14,012/yr, worst DD $-8,878, hit $2.5k 17%, hit $0 3% | q=0.60: $+20,900/yr, worst DD $-6,595, hit $2.5k 6%, hit $0 0%
+  ITM 1sd  hold       | q=0.50: $  -970/yr, worst DD $-36,353, hit $2.5k 94%, hit $0 89% | q=0.55: $+14,732/yr, worst DD $-17,396, hit $2.5k 67%, hit $0 45% | q=0.60: $+30,777/yr, worst DD $-11,500, hit $2.5k 39%, hit $0 17%
+  ITM 1sd  stop 0.5sd | q=0.50: $+5,325/yr, worst DD $-21,051, hit $2.5k 75%, hit $0 55% | q=0.55: $+16,291/yr, worst DD $-12,353, hit $2.5k 40%, hit $0 17% | q=0.60: $+27,468/yr, worst DD $-8,947, hit $2.5k 20%, hit $0 5%
+== SPY: one contract a day, 1260 days, IV mode vix ==
+  ATM      hold       | q=0.50: $-15,741/yr, worst DD $-85,844, hit $2.5k 100%, hit $0 100% | q=0.55: $-8,512/yr, worst DD $-57,020, hit $2.5k 100%, hit $0 100% | q=0.60: $-1,419/yr, worst DD $-32,896, hit $2.5k 82%, hit $0 71%
+  ATM      stop 0.5sd | q=0.50: $-9,504/yr, worst DD $-57,655, hit $2.5k 100%, hit $0 100% | q=0.55: $-3,880/yr, worst DD $-36,572, hit $2.5k 97%, hit $0 93% | q=0.60: $+1,692/yr, worst DD $-20,810, hit $2.5k 49%, hit $0 25%
+  ITM 1sd  hold       | q=0.50: $-10,841/yr, worst DD $-66,158, hit $2.5k 100%, hit $0 100% | q=0.55: $+2,489/yr, worst DD $-24,891, hit $2.5k 82%, hit $0 69% | q=0.60: $+15,864/yr, worst DD $-12,787, hit $2.5k 46%, hit $0 24%
+  ITM 1sd  stop 0.5sd | q=0.50: $-2,621/yr, worst DD $-32,874, hit $2.5k 94%, hit $0 88% | q=0.55: $+7,193/yr, worst DD $-14,062, hit $2.5k 57%, hit $0 31% | q=0.60: $+16,958/yr, worst DD $-9,036, hit $2.5k 32%, hit $0 10%
+== QQQ: one contract a day, 1260 days, IV mode vix ==
+  ATM      hold       | q=0.50: $-9,551/yr, worst DD $-66,529, hit $2.5k 100%, hit $0 100% | q=0.55: $  -535/yr, worst DD $-34,691, hit $2.5k 78%, hit $0 66% | q=0.60: $+8,295/yr, worst DD $-20,090, hit $2.5k 19%, hit $0 4%
+  ATM      stop 0.5sd | q=0.50: $-2,504/yr, worst DD $-37,809, hit $2.5k 93%, hit $0 86% | q=0.55: $+4,327/yr, worst DD $-18,877, hit $2.5k 33%, hit $0 14% | q=0.60: $+11,188/yr, worst DD $-12,391, hit $2.5k 11%, hit $0 1%
+  ITM 1sd  hold       | q=0.50: $-7,635/yr, worst DD $-59,395, hit $2.5k 99%, hit $0 97% | q=0.55: $+8,449/yr, worst DD $-22,577, hit $2.5k 74%, hit $0 54% | q=0.60: $+25,032/yr, worst DD $-13,258, hit $2.5k 45%, hit $0 22%
+  ITM 1sd  stop 0.5sd | q=0.50: $+2,506/yr, worst DD $-27,007, hit $2.5k 80%, hit $0 61% | q=0.55: $+14,185/yr, worst DD $-13,910, hit $2.5k 40%, hit $0 14% | q=0.60: $+26,069/yr, worst DD $-9,621, hit $2.5k 21%, hit $0 3%

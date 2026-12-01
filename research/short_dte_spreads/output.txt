@@ -1,0 +1,84 @@
+== Part 1: journal 1-day calls as 1DTE debit spreads on real 15:35 ET quotes ==
+ rr       date  tk  dir    k1    k2   w  debit   spot     s1    pnl     R
+1:1 2026-11-05 SPY down 738.0 734.0 4.0   1.99 734.92 735.29   71.0  0.35
+1:1 2026-11-05 QQQ down 651.0 650.0 1.0   0.50 650.63 656.10  -51.0 -1.00
+1:1 2026-11-06 SPY   up 738.0 741.0 3.0   1.49 737.15 752.69  150.0  1.00
+1:1 2026-11-06 QQQ   up 661.0 662.0 1.0   0.50 658.10 679.35   49.0  0.95
+1:1 2026-11-10 SPY down 751.0 749.0 2.0   1.00 749.34 759.81 -101.0 -1.00
+1:1 2026-11-10 QQQ down 676.0 673.0 3.0   1.49 673.57 690.38 -150.0 -1.00
+1:1 2026-11-11 SPY down 761.0 760.0 1.0   0.49 760.01 757.12   50.0  0.99
+1:1 2026-11-11 QQQ down 694.0 691.0 3.0   1.50 691.39 688.17  149.0  0.98
+1:1 2026-11-12 SPY down 759.0 757.0 2.0   0.99 757.03 754.37  100.0  0.99
+1:1 2026-11-12 QQQ down 691.0 687.0 4.0   1.99 687.30 679.89  200.0  1.00
+1:1 2026-11-13 SPY   up 751.0 756.0 5.0   2.53 752.40 739.95 -254.0 -1.00
+1:1 2026-11-13 QQQ down 682.0 678.0 4.0   2.02 678.57 661.75  197.0  0.97
+1:1 2026-11-17 SPY down 734.0 730.0 4.0   2.02 730.73 730.20  177.0  0.87
+1:1 2026-11-17 QQQ down 657.0 654.0 3.0   1.49 654.53 659.51 -150.0 -1.00
+1:1 2026-11-18 SPY down 732.0 730.0 2.0   0.99 730.73 715.87  100.0  0.99
+1:1 2026-11-18 QQQ down 662.0 659.0 3.0   1.50 659.14 645.04  149.0  0.98
+1:1 2026-11-19 SPY down 721.0 716.0 5.0   2.50 716.35 689.81  249.0  0.99
+1:1 2026-11-19 QQQ down 649.0 647.0 2.0   1.01 645.97 608.45   98.0  0.96
+1:2 2026-11-05 SPY down 733.0 728.0 5.0   1.67 734.92 735.29 -168.0 -1.00
+1:2 2026-11-05 QQQ down 645.0 640.0 5.0   1.51 650.63 656.10 -152.0 -1.00
+1:2 2026-11-06 SPY   up 742.0 745.0 3.0   1.00 737.15 752.69  199.0  1.96
+1:2 2026-11-06 QQQ   up 666.0 668.0 2.0   0.66 658.10 679.35  133.0  1.97
+1:2 2026-11-10 SPY down 749.0 745.0 4.0   1.34 749.34 759.81 -135.0 -1.00
+1:2 2026-11-10 QQQ down 670.0 669.0 1.0   0.34 673.57 690.38  -35.0 -1.00
+1:2 2026-11-11 SPY down 760.0 757.0 3.0   1.02 760.01 757.12  185.0  1.79
+1:2 2026-11-11 QQQ down 691.0 686.0 5.0   1.66 691.39 688.17  116.0  0.69
+1:2 2026-11-12 SPY down 757.0 754.0 3.0   1.02 757.03 754.37  160.0  1.55
+1:2 2026-11-12 QQQ down 687.0 682.0 5.0   1.66 687.30 679.89  333.0  1.99
+1:2 2026-11-13 SPY   up 755.0 758.0 3.0   1.01 752.40 739.95 -102.0 -1.00
+1:2 2026-11-13 QQQ down 677.0 672.0 5.0   1.68 678.57 661.75  331.0  1.95
+1:2 2026-11-17 SPY down 729.0 724.0 5.0   1.66 730.73 730.20 -167.0 -1.00
+1:2 2026-11-17 QQQ down 651.0 646.0 5.0   1.67 654.53 659.51 -168.0 -1.00
+1:2 2026-11-18 SPY down 728.0 725.0 3.0   1.00 730.73 715.87  199.0  1.96
+1:2 2026-11-18 QQQ down 656.0 652.0 4.0   1.33 659.14 645.04  266.0  1.98
+1:2 2026-11-19 SPY down 715.0 711.0 4.0   1.33 716.35 689.81  266.0  1.98
+1:2 2026-11-19 QQQ down 642.0 639.0 3.0   1.00 645.97 608.45  199.0  1.96
+journal  1:1: n=18 days=9 win=72% mean R=+0.39 total $+1033 avg risk $146
+journal  1:2: n=18 days=9 win=61% mean R=+0.71 total $+1460 avg risk $127
+down     1:1: n=20 days=10 win=60% mean R=+0.15 total $+714 avg risk $142
+down     1:2: n=20 days=10 win=50% mean R=+0.39 total $+736 avg risk $135
+up       1:1: n=18 days=9 win=33% mean R=-0.34 total $-953 avg risk $138
+up       1:2: n=18 days=9 win=22% mean R=-0.34 total $-418 avg risk $101
+
+== Part 2: 2008-2026, priced off the real 1DTE curve, forecaster right with prob q ==
+curve m: [-1.44 -1.35 -1.26 -1.15 -1.05 -0.95 -0.85 -0.75 -0.65 -0.55 -0.45 -0.35
+ -0.25 -0.15 -0.05  0.05  0.15  0.25  0.35  0.45  0.55  0.65  0.75  0.85
+  0.95  1.04  1.15  1.25  1.35  1.45]
+curve p: [0.924 0.924 0.881 0.881 0.87  0.845 0.83  0.802 0.782 0.755 0.717 0.691
+ 0.659 0.618 0.579 0.537 0.492 0.444 0.407 0.353 0.31  0.266 0.228 0.178
+ 0.16  0.138 0.12  0.058 0.058 0.043]
+
+SPY buy-and-hold: CAGR 10.9%, Sharpe 0.62, maxDD -52%; up days 54.9%
+  1:1 spread (call mid +0.14 sd, put mid +0.14 sd): mean R always calls -0.087, always puts +0.051
+    q=0.50: spread win 50%, mean R/trade -0.018 | risk 2%: CAGR -12.6% Sh -0.34 DD -95% | risk 5%: CAGR -38.4% Sh -0.34 DD -100%
+    q=0.55: spread win 54%, mean R/trade +0.060 | risk 2%: CAGR +30.3% Sh 1.09 DD -43% | risk 5%: CAGR +67.5% Sh 1.09 DD -80%
+    q=0.60: spread win 58%, mean R/trade +0.139 | risk 2%: CAGR +92.7% Sh 2.52 DD -27% | risk 5%: CAGR +345.6% Sh 2.52 DD -56%
+    q=0.65: spread win 62%, mean R/trade +0.217 | risk 2%: CAGR +185.8% Sh 4.03 DD -20% | risk 5%: CAGR +1094.9% Sh 4.03 DD -45%
+    q=0.69: spread win 65%, mean R/trade +0.280 | risk 2%: CAGR +291.1% Sh 5.32 DD -17% | risk 5%: CAGR +2521.5% Sh 5.32 DD -38%
+    q=0.75: spread win 70%, mean R/trade +0.374 | risk 2%: CAGR +529.6% Sh 7.48 DD -13% | risk 5%: CAGR +8530.7% Sh 7.48 DD -30%
+  1:2 spread (call mid +0.49 sd, put mid -0.28 sd): mean R always calls -0.198, always puts -0.120
+    q=0.50: spread win 32%, mean R/trade -0.159 | risk 2%: CAGR -58.3% Sh -2.10 DD -100% | risk 5%: CAGR -91.4% Sh -2.10 DD -100%
+    q=0.55: spread win 35%, mean R/trade -0.075 | risk 2%: CAGR -36.4% Sh -0.96 DD -100% | risk 5%: CAGR -75.5% Sh -0.96 DD -100%
+    q=0.60: spread win 38%, mean R/trade +0.009 | risk 2%: CAGR -3.4% Sh 0.11 DD -95% | risk 5%: CAGR -31.0% Sh 0.11 DD -100%
+    q=0.65: spread win 41%, mean R/trade +0.093 | risk 2%: CAGR +46.6% Sh 1.15 DD -72% | risk 5%: CAGR +94.1% Sh 1.15 DD -97%
+    q=0.69: spread win 44%, mean R/trade +0.160 | risk 2%: CAGR +105.2% Sh 1.98 DD -58% | risk 5%: CAGR +348.1% Sh 1.98 DD -91%
+    q=0.75: spread win 47%, mean R/trade +0.261 | risk 2%: CAGR +240.7% Sh 3.23 DD -44% | risk 5%: CAGR +1477.1% Sh 3.23 DD -80%
+
+QQQ buy-and-hold: CAGR 15.4%, Sharpe 0.75, maxDD -49%; up days 55.3%
+  1:1 spread (call mid +0.14 sd, put mid +0.14 sd): mean R always calls -0.065, always puts +0.029
+    q=0.50: spread win 50%, mean R/trade -0.018 | risk 2%: CAGR -12.3% Sh -0.31 DD -95% | risk 5%: CAGR -38.3% Sh -0.31 DD -100%
+    q=0.55: spread win 54%, mean R/trade +0.063 | risk 2%: CAGR +32.4% Sh 1.13 DD -43% | risk 5%: CAGR +73.1% Sh 1.13 DD -80%
+    q=0.60: spread win 58%, mean R/trade +0.145 | risk 2%: CAGR +98.2% Sh 2.57 DD -27% | risk 5%: CAGR +374.9% Sh 2.57 DD -57%
+    q=0.65: spread win 62%, mean R/trade +0.226 | risk 2%: CAGR +198.0% Sh 4.10 DD -20% | risk 5%: CAGR +1217.3% Sh 4.10 DD -45%
+    q=0.69: spread win 66%, mean R/trade +0.291 | risk 2%: CAGR +314.0% Sh 5.42 DD -17% | risk 5%: CAGR +2900.1% Sh 5.42 DD -38%
+    q=0.75: spread win 71%, mean R/trade +0.389 | risk 2%: CAGR +578.8% Sh 7.64 DD -13% | risk 5%: CAGR +10245.8% Sh 7.64 DD -30%
+  1:2 spread (call mid +0.49 sd, put mid -0.28 sd): mean R always calls -0.150, always puts -0.109
+    q=0.50: spread win 32%, mean R/trade -0.130 | risk 2%: CAGR -51.7% Sh -1.66 DD -100% | risk 5%: CAGR -87.8% Sh -1.66 DD -100%
+    q=0.55: spread win 35%, mean R/trade -0.042 | risk 2%: CAGR -24.8% Sh -0.51 DD -100% | risk 5%: CAGR -63.4% Sh -0.51 DD -100%
+    q=0.60: spread win 39%, mean R/trade +0.045 | risk 2%: CAGR +15.8% Sh 0.56 DD -82% | risk 5%: CAGR +6.8% Sh 0.56 DD -100%
+    q=0.65: spread win 42%, mean R/trade +0.132 | risk 2%: CAGR +77.9% Sh 1.60 DD -60% | risk 5%: CAGR +209.3% Sh 1.60 DD -93%
+    q=0.69: spread win 44%, mean R/trade +0.201 | risk 2%: CAGR +151.3% Sh 2.43 DD -47% | risk 5%: CAGR +629.6% Sh 2.43 DD -83%
+    q=0.75: spread win 48%, mean R/trade +0.306 | risk 2%: CAGR +324.0% Sh 3.68 DD -34% | risk 5%: CAGR +2569.5% Sh 3.68 DD -68%

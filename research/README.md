@@ -7,7 +7,7 @@ Each study is a folder: `README.md` (verdict first), `result.json` (status, verd
 tags, period, artifacts), an optional `protocol.md` written before the results, and
 small evidence files. Large data stays under `data/` and is referenced as `data:...`.
 
-**1** core · **10** candidate · **3** running · **5** inconclusive · **2** idea · **16** reference · **37** dead
+**1** core · **10** candidate · **3** running · **5** inconclusive · **3** idea · **16** reference · **37** dead
 
 ## Core: trading or forward-testing now
 
@@ -54,6 +54,7 @@ small evidence files. Large data stays under `data/` and is referenced as `data:
 |---|---|---|---|
 | [Investment club competition: October 7 to December 31, 2026](competition/README.md) | Investment-club competition plan, 2026-10-07 to 2026-12-31, $5k: concentrated swings plus a capped option budget. The repo records no competition trades. |  | alpaca, llm, options, planning |
 | [Forecast journal: an LLM analyst team, scored forward](forecast_journal/README.md) | Built 2026-11-05, first run pending. Daily SPY/QQQ calls and option-trade specs from an analyst/debate/trader team, scored after 1, 5 and 20 days against always-up and mirror trades. No orders. |  | llm, agents, options, macro |
+| [0/1/2DTE SPY/QQQ options on the journal's daily call vs shares and 3x ETFs](short_dte_spreads/README.md) | With options priced at a normal 15% vol premium, nothing makes money below a 50% win rate; the best variant (1DTE ITM 1 sd + stop) needs ~50.5% and has about TQQQ's Sharpe (0.92 vs 1.03 at 55%), just ~3x the dollars from ~$55k of exposure per contract. ATM/OTM and 0DTE are far worse. Telling 55% from 50% takes ~400 trading days; the journal has 13. | 2008-01 to 2026-11 | options, llm, agents, macro |
 
 ## Reference notes and diagnostics
 

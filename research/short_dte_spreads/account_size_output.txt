@@ -1,0 +1,11 @@
+QQQ 1DTE ~1 sd ITM call/put, one contract a day, held to the next session
+
+== pricing vrp15 (median loss on a wrong day $644, worst single trade $-1,803)
+  q=0.50: expected $-14,096/yr | worst drawdown in a year: median $21,193, 95% $42,120, 99% $52,232 | over ~5 years: 95% $128,940
+  q=0.55: expected $+2,305/yr | worst drawdown in a year: median $13,264, 95% $28,242, 99% $35,191 | over ~5 years: 95% $58,575
+  q=0.60: expected $+18,706/yr | worst drawdown in a year: median $8,886, 95% $18,400, 99% $23,877 | over ~5 years: 95% $28,711
+
+== pricing raw (median loss on a wrong day $642, worst single trade $-1,988)
+  q=0.50: expected $-11,407/yr | worst drawdown in a year: median $19,636, 95% $38,619, 99% $48,517 | over ~5 years: 95% $115,084
+  q=0.55: expected $+4,853/yr | worst drawdown in a year: median $12,328, 95% $25,536, 99% $32,165 | over ~5 years: 95% $50,261
+  q=0.60: expected $+21,114/yr | worst drawdown in a year: median $8,272, 95% $16,501, 99% $21,274 | over ~5 years: 95% $26,681

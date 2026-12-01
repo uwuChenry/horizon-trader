@@ -1,0 +1,20 @@
+== SPY (IV mode 1d) ==
+  ATM      hold       premium $ 305 = 6% of $5k | q=0.55: CAGR -48% max DD -100% | q=0.60: CAGR +107% max DD -97%
+  ATM      stop 0.5sd premium $ 305 = 6% of $5k | q=0.55: CAGR -9% max DD -97% | q=0.60: CAGR +158% max DD -88%
+  ITM 1sd  hold       premium $ 857 = 17% of $5k | q=0.55: CAGR -47% max DD -100% | q=0.60: CAGR +631% max DD -95%
+  ITM 1sd  stop 0.5sd premium $ 857 = 17% of $5k | q=0.55: CAGR +26% max DD -98% | q=0.60: CAGR +691% max DD -87%
+== QQQ (IV mode 1d) ==
+  ATM      hold       premium $ 341 = 7% of $5k | q=0.55: CAGR +134% max DD -97% | q=0.60: CAGR +1146% max DD -89%
+  ATM      stop 0.5sd premium $ 341 = 7% of $5k | q=0.55: CAGR +356% max DD -89% | q=0.60: CAGR +1492% max DD -77%
+  ITM 1sd  hold       premium $ 961 = 19% of $5k | q=0.55: CAGR +8% max DD -100% | q=0.60: CAGR +2296% max DD -95%
+  ITM 1sd  stop 0.5sd premium $ 961 = 19% of $5k | q=0.55: CAGR +187% max DD -98% | q=0.60: CAGR +2200% max DD -89%
+== SPY (IV mode vix) ==
+  ATM      hold       premium $ 346 = 7% of $5k | q=0.55: CAGR -96% max DD -100% | q=0.60: CAGR -83% max DD -100%
+  ATM      stop 0.5sd premium $ 346 = 7% of $5k | q=0.55: CAGR -87% max DD -100% | q=0.60: CAGR -63% max DD -100%
+  ITM 1sd  hold       premium $ 973 = 19% of $5k | q=0.55: CAGR -84% max DD -100% | q=0.60: CAGR +125% max DD -99%
+  ITM 1sd  stop 0.5sd premium $ 973 = 19% of $5k | q=0.55: CAGR -21% max DD -99% | q=0.60: CAGR +443% max DD -91%
+== QQQ (IV mode vix) ==
+  ATM      hold       premium $ 390 = 8% of $5k | q=0.55: CAGR -87% max DD -100% | q=0.60: CAGR -30% max DD -100%
+  ATM      stop 0.5sd premium $ 390 = 8% of $5k | q=0.55: CAGR -47% max DD -100% | q=0.60: CAGR +88% max DD -98%
+  ITM 1sd  hold       premium $1098 = 22% of $5k | q=0.55: CAGR -79% max DD -100% | q=0.60: CAGR +406% max DD -99%
+  ITM 1sd  stop 0.5sd premium $1098 = 22% of $5k | q=0.55: CAGR +84% max DD -99% | q=0.60: CAGR +1694% max DD -91%

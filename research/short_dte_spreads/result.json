@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "id": "research:short_dte_spreads",
+  "name": "0/1/2DTE SPY/QQQ options on the journal's daily call vs shares and 3x ETFs",
+  "kind": "research",
+  "status": "idea",
+  "verdict": "With options priced at a normal 15% vol premium, nothing makes money below a 50% win rate; the best variant (1DTE ITM 1 sd + stop) needs ~50.5% and has about TQQQ's Sharpe (0.92 vs 1.03 at 55%), just ~3x the dollars from ~$55k of exposure per contract. ATM/OTM and 0DTE are far worse. Telling 55% from 50% takes ~400 trading days; the journal has 13.",
+  "tags": [
+    "options",
+    "llm",
+    "agents",
+    "macro"
+  ],
+  "updated": "2026-11-24",
+  "start": "2008-01-02",
+  "end": "2026-11-23",
+  "report": "README.md",
+  "include": [
+    "*.md",
+    "*.py",
+    "*.txt"
+  ],
+  "code": [
+    "research/short_dte_spreads/compare_all.py",
+    "research/short_dte_spreads/dte_spreads.py",
+    "research/short_dte_spreads/extrinsic_check.py",
+    "research/short_dte_spreads/itm_stops.py",
+    "research/short_dte_spreads/one_contract.py",
+    "research/short_dte_spreads/one_contract_fixed.py",
+    "research/short_dte_spreads/skew_check.py",
+    "research/short_dte_spreads/zero_dte.py"
+  ]
+}
