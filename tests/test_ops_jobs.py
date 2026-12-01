@@ -66,6 +66,7 @@ EXPECTED = {
         ("run", "run_daily", ["--mode", "shadow"], "evening"),
         ("run", "run_daily", ["--mode", "alpaca"], "evening"),
         ("run", "agents.contest_trader", ["sync"], "contest"),
+        ("run", "diversifiers.treasury_forward", ["update"], "evening"),
         ("run", "intraday.orb_live", ["sync"], "orb"),
     ],
     "llm_monthly": [
@@ -180,6 +181,7 @@ def test_alpaca_condition(key, enabled, monkeypatch):
         ["--mode", "shadow"],
         *([["--mode", "alpaca"]] if enabled else []),
         ["sync"],
+        ["update"],
         ["sync"],
     ]
 

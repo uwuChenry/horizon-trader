@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "id": "research:diversifiers/treasury_forward",
+  "name": "Treasury calendar forward test: month-end and FOMC windows in IEF (from 2026-11-25)",
+  "kind": "forward",
+  "status": "running",
+  "verdict": "Frozen 2026-11-24: IEF in each month's last 2 sessions and in the 3 sessions around FOMC decisions, scored from official closes against placebo windows. Checkpoint 1 (2027-12-02) can only kill a component (mean <= placebo); PASS at 24 months needs pooled t >= 1.5 above zero and the placebo.",
+  "tags": [
+    "bonds",
+    "calendar",
+    "fomc",
+    "forward"
+  ],
+  "updated": "2026-11-24",
+  "start": "2026-11-25",
+  "report": "README.md",
+  "include": [
+    "*.md",
+    "*.csv"
+  ],
+  "code": [
+    "research/diversifiers/treasury_forward/score.py",
+    "research/diversifiers/treasury_forward/freeze_schedule.py",
+    "src/horizon_trader/diversifiers/treasury_calendar.py"
+  ]
+}

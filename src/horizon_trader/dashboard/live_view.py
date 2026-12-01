@@ -60,6 +60,13 @@ STRATEGIES: dict[str, dict] = {
         "pair": "orb",
         "about": "The IBKR runner's pick traded on Alpaca at $0 commission, to compare mechanics.",
     },
+    "treasury_calendar_shadow": {
+        "label": "Treasury calendar (IEF windows)", "broker": "Simulator", "style": "position",
+        "benchmarks": ["IEF"],
+        "about": "Forward test frozen 2026-11-24: 1x IEF over each month's last 2 sessions and "
+                 "the 3 sessions around FOMC decisions, bought and sold at the close; rebuilt "
+                 "nightly from official closes (research/diversifiers/treasury_forward).",
+    },
     "qqq_noise_alpaca_paper": {
         "label": "QQQ noise area", "broker": "Alpaca paper", "style": "intraday",
         "benchmarks": ["QQQ"],

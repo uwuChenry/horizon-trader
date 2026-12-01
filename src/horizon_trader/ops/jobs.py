@@ -172,6 +172,14 @@ def job_steps(job: str, today: date) -> tuple[Step, ...]:
                 when=_alpaca_enabled,
             ),
             Step("contest sync", contest, ("sync",), "contest", timeout=900),
+            # rebuilt from official closes each night (research/diversifiers/treasury_forward)
+            Step(
+                "treasury forward",
+                "horizon_trader.diversifiers.treasury_forward",
+                ("update",),
+                "evening",
+                timeout=300,
+            ),  # fmt: skip
             # IBKR returns today's fills only; a stuck Gateway once held this for 5.7 hours
             Step("orb sync", orb_live, ("sync",), "orb", timeout=900),
         )

@@ -75,6 +75,8 @@ uv run python -m horizon_trader.agents.contest_trader run [--dry-run [--force]]|
 uv run python -m horizon_trader.agents.competition run [--dry-run]|status|kill  # RETIRED 2026-11-11 (journal never gave ideas): old follower of the journal's ideas, no longer scheduled
 uv run python -m horizon_trader.diversifiers.streams [--rebuild]   # reference return streams for the diversifier study; each diversifiers.<study> module re-runs one study (research/diversifiers/)
 uv run python -m horizon_trader.diversifiers.treasury_calendar [--months 12]  # upcoming IEF month-end + FOMC window trades (research tool, no orders; skips no-decision FOMC meetings)
+uv run python research/diversifiers/treasury_forward/score.py   # forward test of those windows (frozen 2026-11-24): prices closed windows vs placebos from official closes
+uv run python -m horizon_trader.diversifiers.treasury_forward update  # rebuild the Live-page ledger treasury_calendar_shadow ($5k, 1x IEF in the frozen windows, close fills + Tiered commission); evening job, ops only
 uv run python -m horizon_trader.diversifiers.rescore [--cash-aware-book]  # re-score every diversifier study under amendments 1-3
 uv run python -m horizon_trader.backtest.rescore_books && uv run python -m horizon_trader.backtest.rescore_benchmarks  # scoring audit: book studies and benchmarks with idle cash credited
 uv run python -m horizon_trader.pwb.audit [--refresh]           # Papers With Backtest: recompute ~93 headline Sharpes from each page's NAV (net of T-bills, flags)
