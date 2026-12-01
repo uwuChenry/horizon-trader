@@ -1,0 +1,7 @@
+comparison,series,from,Sharpe rf=0 (as reported),Sharpe cash-aware,CAGR cash-aware,max_DD,mean exposure
+top 10,"momentum 12-1 top 10, $5k net",2022-12-01,0.8269,0.7240,0.3014,-0.5232,0.9926
+top 10,SPY (price only),2022-12-01,1.0098,0.7220,0.1554,-0.1900,
+top 10,SPY levered 1.82x (same beta as top 10),2022-12-01,1.0098,0.6786,0.2170,-0.3288,
+top 20,"momentum 12-1 top 20, $5k net",2022-12-01,0.6219,0.4956,0.1709,-0.4605,1.0089
+top 20,SPY (price only),2022-12-01,1.0098,0.7220,0.1554,-0.1900,
+top 20,SPY levered 1.62x (same beta as top 20),2022-12-01,1.0098,0.6853,0.2032,-0.2960,

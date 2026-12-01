@@ -1,0 +1,11 @@
+window,benchmark,CAGR,Sharpe rf=0 (as reported),Sharpe excess (cash-aware),mean T-bill %/yr
+ORB study (2021-10 to 2026-05),SPY,0.1451,0.8642,0.6491,0.0375
+ORB study (2021-10 to 2026-05),QQQ,0.1759,0.8203,0.6570,0.0375
+"noise study, all (2021-10 to 2026-09)",SPY,0.1377,0.8371,0.6186,0.0375
+"noise study, all (2021-10 to 2026-09)",QQQ,0.1640,0.7755,0.6124,0.0375
+"noise study, pre-publication (to 2024-05-14)",SPY,0.0947,0.5904,0.4019,0.0341
+"noise study, pre-publication (to 2024-05-14)",QQQ,0.0948,0.4946,0.3541,0.0341
+"noise study, post-publication (2024-05-15+)",SPY,0.1871,1.1456,0.8892,0.0413
+"noise study, post-publication (2024-05-15+)",QQQ,0.2455,1.1285,0.9364,0.0413
+book_upgrade overlays (2021-11-15+),SPY,0.1056,0.6599,0.4404,0.0385
+book_upgrade overlays (2021-11-15+),QQQ,0.1118,0.5655,0.4030,0.0385

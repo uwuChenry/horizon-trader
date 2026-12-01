@@ -1,0 +1,3 @@
+run,Sharpe T-bill on all,Sharpe cash-aware,CAGR as run,CAGR cash-aware,max_DD
+S4,0.4633,0.4824,0.0970,0.0999,-0.1696
+S4 + ORB + QQQ noise,1.6930,1.7032,0.5564,0.5605,-0.1419

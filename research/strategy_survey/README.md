@@ -7,6 +7,13 @@ Which published strategies are still worth testing for a <$5k IBKR account (larg
 - The best candidate, SPY noise-area intraday momentum, replicates strongly *inside* the paper's sample. After publication it's about half as good, and it only beats buy-and-hold before costs at $100k scale. At $5k with IBKR Fixed it loses money after publication.
 - Last-half-hour momentum is gone in 2021-2026 data.
 
+**Re-scored 2026-11-24** ([scoring_audit](../scoring_audit/README.md)):
+- **The noise strategies' Sharpes stand as cash-aware.** They are flat overnight, so idle cash
+  is the only cash.
+- **The buy-and-hold rows were taken at a 0% rate**, which overstates them by about 0.2 in
+  2021-26. Net of T-bills, QQQ after publication is about 0.94, not 1.08.
+- **So QQQ noise at $5k Tiered (1.02) beats QQQ after publication** instead of trailing it.
+
 ## How much to trust a published edge
 
 - [McLean & Pontiff (*JF* 2016)](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2156623) studied 97 published predictors. Returns were 26% lower out-of-sample and 58% lower after publication, and the decline is largest for the strongest in-sample results.

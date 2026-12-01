@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "id": "research:scoring_audit",
+  "name": "Scoring audit: every study re-scored under one cash and financing convention (2026-11-24)",
+  "kind": "research",
+  "status": "reference",
+  "verdict": "Three diversifier-rule errors fixed; crediting idle cash at T-bills flips 'drop RSI(2)' to a fail and winners vs levered SPY to a tie, QQQ noise now beats QQQ after publication; the book's 33-37% idle cash costs ~1.4%/yr at today's rates.",
+  "tags": [
+    "methodology",
+    "portfolio",
+    "costs"
+  ],
+  "updated": "2026-11-24",
+  "start": "2008-01-01",
+  "end": "2026-11-23",
+  "report": "README.md",
+  "include": [
+    "*.md",
+    "*.csv"
+  ],
+  "code": [
+    "src/horizon_trader/backtest/excess.py",
+    "src/horizon_trader/backtest/rescore_books.py",
+    "src/horizon_trader/backtest/rescore_benchmarks.py",
+    "src/horizon_trader/diversifiers/rescore.py",
+    "tests/test_excess.py"
+  ]
+}

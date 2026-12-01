@@ -6,6 +6,11 @@ What [Zarattini, Barbon & Aziz (2024)](https://papers.ssrn.com/sol3/papers.cfm?a
 - The paper claims a Sharpe of 2.81 from a 5-minute opening range breakout, traded only on "Stocks in Play": the stocks with the most unusual opening volume that day.
 - The signal is real: our replication confirms it before costs, before and after publication.
 - But the paper models commissions only. The edge is a few cents per share, and measured slippage takes most of it.
+
+- **Re-scored 2026-11-24** ([scoring_audit](../scoring_audit/README.md)): ORB is flat
+  overnight, so its Sharpes are already net of T-bills. SPY's 2021-26 benchmark Sharpe at a 0%
+  rate is about 0.2 too high (about 0.65 net of T-bills). ORB with stop-market fills (0.42)
+  still trails it; stop-limit fills (0.52-0.78) are about level.
 - Our best realistic version is about Sharpe 0.7 at $5k, not 2.8.
 
 ## The claim

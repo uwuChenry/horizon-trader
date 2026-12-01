@@ -11,6 +11,15 @@ Run 2026-09-29. Sleeve: `sleeves/risk_parity.py`. Experiment config:
 - The paper then levers the whole portfolio to 10% volatility. A $5k account with the book's
   1.0 gross cap can't, so this version is unlevered.
 
+**Re-scored 2026-11-24 ([scoring_audit](../scoring_audit/README.md)):** the Sharpes below are
+at a 0% risk-free rate.
+- **Standalone, trend now edges out risk parity.** Risk parity is always fully invested, while
+  trend holds about 30% cash. With idle cash credited at T-bills and Sharpe net of T-bills, the
+  $15k/$0 runs give trend 0.58 and risk parity 0.54 (rf = 0: 0.71 each).
+- **The case for the swap still holds.** It rests on the lower correlation with momentum, and
+  the book with risk parity still beats the book with trend in both halves (cash-aware 0.737
+  vs 0.707).
+
 ## Results (2008-2026, $5k, IBKR Tiered, 5 bps)
 | | CAGR | Sharpe | Max DD | Trades/yr | Commissions | Corr. with momentum |
 |---|---|---|---|---|---|---|

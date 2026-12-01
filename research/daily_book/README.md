@@ -5,6 +5,22 @@
 Lower return, much smaller drawdowns. Momentum and vol-managed SPY carry it; the trend sleeve
 is largely redundant and RSI(2) mean reversion is weak.
 
+**Re-scored 2026-11-24 ([scoring_audit](../scoring_audit/README.md)).** The table's Sharpes use
+a 0% risk-free rate. That flatters fully invested series such as SPY, momentum and risk parity
+against sleeves that sit in cash: the book is about 37% cash on average, RSI(2) 87% of the
+time. Re-run today with idle cash credited at T-bills and Sharpe net of T-bills:
+
+| Series | Sharpe at 0% (re-run today) | Cash-aware Sharpe |
+|---|---|---|
+| Combined book | 0.77 | 0.66 |
+| Vol-managed | 0.77 | 0.67 |
+| Momentum | 0.71 | 0.62 |
+| Trend | 0.69 | 0.55 |
+| RSI(2) | 0.46 | 0.42 |
+| SPY | 0.62 | 0.55 |
+
+The ranking barely moves, and the book still beats SPY.
+
 Reproduce with `uv run python -m horizon_trader.backtest.run [--plan fixed] [--save]` and the
 parameter grids with `uv run python -m horizon_trader.backtest.robustness`.
 

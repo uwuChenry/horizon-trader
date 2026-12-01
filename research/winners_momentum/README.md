@@ -7,6 +7,30 @@ Run 2026-09-26 with `uv run python -m horizon_trader.backtest.winners`. Code:
 > [Data fix](#data-fix-reused-tickers)) produced fake momentum. All numbers below are after the fix.
 > The fix lowered the top-10 result from 48.9% to 45.4% a year and its Sharpe from 1.22 to 1.14.
 
+> **Re-scored 2026-11-24** ([scoring_audit](../scoring_audit/README.md)).
+> - **The Sharpes below use a 0% rate, and the levered SPY row paid no margin interest.** Both
+>   flatter the low-volatility benchmark.
+> - **Corrected:** cash-aware excess for the top 10, and T-bill + 1.5% on SPY's borrowed part.
+> - **Today's data window** (2022-12 to 2026-11, Massive's rolling 5 years): top 10 = 0.72, SPY
+>   = 0.72, SPY levered to the same beta (1.82x) = 0.68. So "slightly trails levered SPY"
+>   becomes **"ties SPY, beats levered SPY"**, within noise.
+> - **The strategy itself is weaker on newer data:** Sharpe at 0% is 0.83 and max drawdown -52%,
+>   against 1.14 and -40% to Sep 2026.
+> - **The weakness is all from Oct-Nov 2026, not the data window.** On today's data the original
+>   window (Oct 2022 to Sep 2026) still gives 46.7% a year, Sharpe 1.16 and -40%. Since then:
+>   - **Losses:** Oct -19.1%, and Nov to the 23rd -19.3%. The drawdown runs from the 2026-06-22
+>     peak to -52% at the 11-20 close, then -45% after the 11-23 rebound.
+>   - **Benchmarks from their 2026 highs:** SPY is down 8%, QQQ 16%, SMH 33%.
+>   - **The cause is one crowded theme.** Since May, 8-9 of the 10 holdings have been memory,
+>     storage and AI hardware (SNDK, MU, WDC, STX, LITE, INTC, DELL, HPE, MRVL).
+>   - **Big days run at about 2x QQQ:** -14.7% vs -6.5% on 11-05, -10.9% vs -5.7% on 11-20, and
+>     +15.5% vs +7.0% on 11-23.
+>   - **Monthly 12-1 ranking is slow to leave a theme that has turned.** July's -27% was the
+>     first sign.
+>
+>   The 2022-26 sample had no such unwind, so its -40% drawdown understated the risk. Nothing is
+>   re-tuned.
+
 ## Answer first
 
 - **Momentum did catch most of the period's giant winners, but late.** It owned Nvidia for 22 of

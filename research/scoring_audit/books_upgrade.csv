@@ -1,0 +1,6 @@
+run,mean exposure,Sharpe rf=0,Sharpe T-bill on all,Sharpe cash-aware,CAGR as run,CAGR cash-aware,max_DD,h1 T-bill on all,h1 cash-aware,CAGR h1 as run,CAGR h1 cash-aware,h2 T-bill on all,h2 cash-aware,CAGR h2 as run,CAGR h2 cash-aware,PASS (T-bill on all),PASS (cash-aware)
+S0 V3 book,0.6657,0.8984,0.7181,0.7811,0.0697,0.0750,-0.1018,0.7784,0.7902,0.0595,0.0604,0.6688,0.7748,0.0791,0.0884,,
+S2 drop RSI(2),0.7772,0.8862,0.7277,0.7667,0.0779,0.0817,-0.1170,0.7383,0.7454,0.0637,0.0643,0.7197,0.7856,0.0911,0.0978,True,False
+S3 size by risk,0.7936,0.9275,0.7553,0.7938,0.0755,0.0789,-0.1338,0.7240,0.7312,0.0575,0.0581,0.7827,0.8473,0.0921,0.0982,False,False
+S4 1.5x leverage,1.1902,0.8749,0.7601,0.7677,0.1053,0.1064,-0.1978,0.7008,0.7030,0.0808,0.0810,0.8108,0.8230,0.1282,0.1300,True,True
+S4b 1.5x on S2 (post hoc),1.1656,0.8382,0.7325,0.7438,0.1087,0.1103,-0.1812,0.7173,0.7208,0.0898,0.0903,0.7462,0.7641,0.1261,0.1289,,

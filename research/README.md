@@ -7,7 +7,7 @@ Each study is a folder: `README.md` (verdict first), `result.json` (status, verd
 tags, period, artifacts), an optional `protocol.md` written before the results, and
 small evidence files. Large data stays under `data/` and is referenced as `data:...`.
 
-**1** core · **10** candidate · **2** running · **5** inconclusive · **2** idea · **15** reference · **37** dead
+**1** core · **10** candidate · **2** running · **5** inconclusive · **2** idea · **16** reference · **37** dead
 
 ## Core: trading or forward-testing now
 
@@ -71,6 +71,7 @@ small evidence files. Large data stays under `data/` and is referenced as `data:
 | [Papers With Backtest: why so many Sharpes above 1.5 (and one of 922), and three replications (2026-09-27)](pwb/README.md) | Papers With Backtest's headline Sharpes are mostly mechanical (no risk-free subtraction, today's S&P 500 from 1990, stale prices). Use for ideas, never evidence. |  | survey, replication |
 | [How mid-frequency quant funds make money, and a reading list](quant_reading_list/README.md) | How mid-frequency quant funds make money, and a reading list. |  | survey |
 | [Research roadmap (2026-10-01)](roadmap/README.md) | Ranked next steps and data needs as of 2026-10-01. |  | planning |
+| [Scoring audit: every study re-scored under one cash and financing convention (2026-11-24)](scoring_audit/README.md) | Three diversifier-rule errors fixed; crediting idle cash at T-bills flips 'drop RSI(2)' to a fail and winners vs levered SPY to a tie, QQQ noise now beats QQQ after publication; the book's 33-37% idle cash costs ~1.4%/yr at today's rates. | 2008-01 to 2026-11 | methodology, portfolio, costs |
 | [Strategy survey: swing and intraday papers (2026-09-25)](strategy_survey/README.md) | Swing and intraday papers ranked, plus noise-area momentum results: dead on SPY after publication, held up on QQQ (a paper-trade candidate, chosen after SPY failed). |  | survey, intraday |
 | [TradingAgents (Xiao et al. 2024): a multi-agent LLM trading firm](tradingagents/README.md) | Good architecture (separate analysts, bull/bear debate, structured hand-offs), no evidence: 3 months, 3 stocks, no costs, weak baselines. We borrow the structure for the forecast journal and test it forward. |  | llm, agents, paper-audit |
 
