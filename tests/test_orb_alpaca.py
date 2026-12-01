@@ -137,6 +137,17 @@ class FakeAlpaca:
 
     def submit(self, spec):
         assert spec.client_id not in self.orders, "duplicate submission"
+        self._update()
+        leg = spec.legs[0]
+        if spec.limit is None and any(  # Alpaca's wash-trade rule, seen live 2026-11-19
+            not self.orders[cid].final and s.limit is not None
+            and s.legs[0].symbol == leg.symbol and s.legs[0].side != leg.side
+            for cid, s in self.specs.items()
+        ):  # fmt: skip
+            raise APIError(
+                '{"code":40310000,"message":"potential wash trade detected. use complex orders",'
+                '"reject_reason":"opposite side limit order exists"}'
+            )
         self.sent.append(spec)
         self.specs[spec.client_id] = spec
         self.orders[spec.client_id] = OrderInfo(
@@ -333,7 +344,7 @@ def test_kill_switch_after_partial_entry_still_protects_and_closes(tmp_path):
     clock.hook = kill
     api, ledger = go(tmp_path, api, clock)
     assert [s.qty for s in api.sent] == [10, 4, 4]
-    assert api.cancelled[0] == (f"orba-{DAY}-entry", ts("15:43:54"))
+    assert api.cancelled[0] == (f"orba-{DAY}-entry", ts("15:43:52"))  # partial: rest cancelled
     assert ledger.holdings == {} and ledger.cash == 5008
 
 
@@ -367,27 +378,72 @@ def test_restart_after_crash_with_working_stop_recovers_fills(tmp_path, partial)
     planner = Mock(side_effect=AssertionError("replanned"))
     _, ledger = go(tmp_path, api, clock, plan_fn=planner)
     assert sum(api.tag(s.client_id) == "entry" for s in api.sent) == 1
-    assert len(ledger.fills()) == 2 and ledger.holdings == {} and ledger.cash == 5020
-    assert len(api.sent) == (4 if partial else 3)
+    assert len(ledger.fills()) == 2 and ledger.holdings == {}
+    assert ledger.cash == (5008 if partial else 5020)  # partial: the rest was cancelled
+    assert len(api.sent) == 3
     planner.assert_not_called()
 
 
-def test_partial_entry_then_more_fills_replaces_stop_for_total(tmp_path):
+def test_partial_entry_cancels_the_rest_before_sending_the_stop(tmp_path, caplog):
+    # 2026-11-19: a stop sent while 7 of 69 entry shares were still working was rejected
+    # ("potential wash trade"); the runner crashed and the short sat unprotected for days.
     clock = FakeClock()
     api = FakeAlpaca(clock)
     api.entry_fills = [(ts("15:43:52"), 4, 100), (ts("15:43:56"), 10, 100)]
-    api, ledger = go(tmp_path, api, clock)
+    with caplog.at_level("INFO"):
+        api, ledger = go(tmp_path, api, clock)
     assert [(api.tag(s.client_id), s.qty) for s in api.sent] == [
         ("entry", 10),
         ("stop1", 4),
-        ("stop2", 10),
-        ("exit1", 10),
+        ("exit1", 4),
     ]
     assert api.cancelled == [
-        (f"orba-{DAY}-stop1", ts("15:43:56")),
-        (f"orba-{DAY}-stop2", ts("15:55:00")),
+        (f"orba-{DAY}-entry", ts("15:43:52")),
+        (f"orba-{DAY}-stop1", ts("15:55:00")),
     ]
-    assert len(ledger.fills()) == 2 and ledger.cash == 5020
+    assert len(ledger.fills()) == 2 and ledger.cash == 5008 and ledger.holdings == {}
+    assert "entry partially filled 4 of 10; cancelling the rest" in caplog.text
+
+
+def test_entry_filling_during_the_partial_cancel_gets_a_stop_for_all(tmp_path):
+    clock = FakeClock()
+    api = FakeAlpaca(clock)
+    api.cancel_delay = 4
+    api.entry_fills = [(ts("15:43:52"), 4, 100), (ts("15:43:54"), 10, 100)]
+    api, ledger = go(tmp_path, api, clock)
+    assert [(api.tag(s.client_id), s.qty) for s in api.sent] == [
+        ("entry", 10), ("stop1", 10), ("exit1", 10)]  # fmt: skip
+    assert api.orders[f"orba-{DAY}-entry"].status == "filled"
+    assert ledger.holdings == {} and ledger.cash == 5020
+
+
+@pytest.mark.parametrize("how", ["rejected", "api_error"])
+def test_rejected_stop_closes_at_market_instead_of_crashing(tmp_path, caplog, monkeypatch, how):
+    alerts = []
+    monkeypatch.setattr(OA.orb_live, "alert", lambda *a: alerts.append(a))
+    clock = FakeClock()
+    api = FakeAlpaca(clock)
+    if how == "rejected":
+        api.reject = {"stop1"}
+    else:  # the request itself fails, as Alpaca's 403 did
+        submit = api.submit
+
+        def failing(spec):
+            if api.tag(spec.client_id) == "stop1":
+                raise APIError('{"message":"potential wash trade detected"}')
+            return submit(spec)
+
+        api.submit = failing
+    with caplog.at_level("INFO"):
+        api, ledger = go(tmp_path, api, clock)
+    tags = [api.tag(s.client_id) for s in api.sent]
+    assert tags == (["entry", "stop1", "exit1"] if how == "rejected" else ["entry", "exit1"])
+    exit1 = api.orders[f"orba-{DAY}-exit1"]
+    assert exit1.filled_at == f"{DAY} 15:43:52"  # same poll as the entry fill, not 15:55
+    assert ledger.holdings == {} and api.positions() == {} and ledger.cash == 5020
+    assert day_log(tmp_path)["decision"].startswith("stop1 for 10 not accepted")
+    assert len(alerts) == 1 and "stop rejected" in alerts[0][0]
+    assert "closing at market" in caplog.text
 
 
 def test_stop_fill_during_cancel_reduces_exit_and_books_all_three_fills_once(tmp_path):

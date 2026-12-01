@@ -8,6 +8,10 @@ The virtual $5k ledger is data/live/orb_alpaca_paper/, never Alpaca's account eq
 Alpaca cannot short hard-to-borrow names. There is no GTD: this runner cancels the entry
 itself at 15:44. The stop is a separate order sent just after entry fills are observed,
 leaving a roughly 2-second unprotected window. Keep the runner awake through the close.
+Alpaca rejects a stop while an opposite-side order is still working ("potential wash trade":
+on 2026-11-19 a partial entry fill left the short unprotected and the runner crashed), so a
+partial entry fill cancels the rest of the entry first and trades the filled size. A stop
+that still isn't accepted closes the position at market at once.
 On half days the entry cutoff moves to 16 minutes before the session close. The stop stays
 on until 5 minutes before the close; then a day market order closes the position, resent
 (up to 3 times) if it is rejected or expires. Market-on-close was dropped: Alpaca paper let
@@ -56,6 +60,10 @@ NY = "America/New_York"
 
 
 IBKR_PLAN_DEADLINE = "09:38:00"  # after this, scan ourselves (the IBKR runner didn't decide)
+
+
+class StopRejected(Exception):
+    """Alpaca refused the protective stop; the runner closes the position instead."""
 
 
 def resize(ibkr_plan: dict, equity: float) -> Plan | None:
@@ -279,38 +287,19 @@ class Runner:
             qty = self.remaining()
         if qty:
             n = max((int(cid.rsplit("stop", 1)[1]) for cid in self.stops()), default=0) + 1
-            self.send(f"stop{n}", qty, stop=self.plan.stop_px)
+            try:
+                self.send(f"stop{n}", qty, stop=self.plan.stop_px)
+            except Exception as exc:  # noqa: BLE001 - never hold a position without its stop
+                raise StopRejected(f"stop{n} for {qty:g} not accepted: {exc}") from exc
 
     def monitor(self):
         exit_at = self.close_ts - EXIT_BEFORE_CLOSE
         # Once the close has been sent, a restart must leave the entry and stops alone.
         if not self.exits():
-            while self.clock.now() < self.cutoff:
-                self.refresh()
-                entry = self.orders[self.cid("entry")]
-                if self.broker.kill_switch.exists() or any(
-                    info.status == "filled" for info in self.stops().values()
-                ):
-                    self.cancel(entry.client_id)
-                    self.refresh()
-                    entry = self.orders[entry.client_id]
-                if entry.final and not self.remaining():
-                    break
-                self.protect()
-                self.clock.sleep(
-                    max(0, min(POLL, (self.cutoff - self.clock.now()).total_seconds()))
-                )
-
-            self.cancel(self.cid("entry"))
-            self.refresh()
-            if not self.remaining() and not self.orders[self.cid("entry")].filled_qty:
-                log.info("no fill by 15:44; entry cancelled")
-                self.decision("no fill by 15:44; entry cancelled")
-            # Hold with the stop working until shortly before the close.
-            while self.remaining() and self.clock.now() < exit_at:
-                self.protect()
-                self.clock.sleep(max(0, min(POLL, (exit_at - self.clock.now()).total_seconds())))
-                self.refresh()
+            try:
+                self.hold(exit_at)
+            except StopRejected as exc:
+                self.stop_rejected(exc)
             for cid in self.stops():
                 self.cancel(cid)
             self.refresh()
@@ -337,6 +326,51 @@ class Runner:
             )
         else:
             self.equity()
+
+    def hold(self, exit_at):
+        """Work the entry until the cutoff, then hold with the stop working until `exit_at`."""
+        while self.clock.now() < self.cutoff:
+            self.refresh()
+            entry = self.orders[self.cid("entry")]
+            # Alpaca rejects a stop while an opposite-side order is working ("potential wash
+            # trade", 2026-11-19), so a partial fill keeps what filled and cancels the rest.
+            partial = not entry.final and entry.filled_qty > 0
+            if (
+                partial
+                or self.broker.kill_switch.exists()
+                or any(info.status == "filled" for info in self.stops().values())
+            ):
+                if partial:
+                    log.info("entry partially filled %g of %g; cancelling the rest",
+                             entry.filled_qty, self.plan.qty)  # fmt: skip
+                    self.write("partial_entry", filled=entry.filled_qty, planned=self.plan.qty)
+                self.cancel(entry.client_id)
+                self.refresh()
+                entry = self.orders[entry.client_id]
+            if entry.final and not self.remaining():
+                break
+            self.protect()
+            self.clock.sleep(max(0, min(POLL, (self.cutoff - self.clock.now()).total_seconds())))
+
+        self.cancel(self.cid("entry"))
+        self.refresh()
+        if not self.remaining() and not self.orders[self.cid("entry")].filled_qty:
+            log.info("no fill by 15:44; entry cancelled")
+            self.decision("no fill by 15:44; entry cancelled")
+        # Hold with the stop working until shortly before the close.
+        while self.remaining() and self.clock.now() < exit_at:
+            self.protect()
+            self.clock.sleep(max(0, min(POLL, (exit_at - self.clock.now()).total_seconds())))
+            self.refresh()
+
+    def stop_rejected(self, exc):
+        """No stop, no position: cancel the entry; monitor() then closes at market."""
+        log.error("%s; closing at market", exc)
+        self.decision(f"{exc}; closed at market")
+        orb_live.alert("ORB (Alpaca paper) stop rejected; closing at market", str(exc))
+        self.recover()  # a stop accepted despite the error gets cancelled with the others
+        self.cancel(self.cid("entry"))
+        self.refresh()
 
     def close_out(self):
         """Day market orders until flat: resend if one ends (rejected/expired/canceled) with
