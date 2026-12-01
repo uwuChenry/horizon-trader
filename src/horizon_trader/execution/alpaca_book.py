@@ -146,8 +146,12 @@ def sync_fills(api, ledger: Ledger, costs: CostModel, opens: pd.DataFrame | None
     return booked
 
 
-def reconcile(api, ledger: Ledger, tol: float = 1e-4) -> None:
-    exp, act = ledger.holdings, api.positions()
+def reconcile(api, ledger: Ledger, tol: float = 1e-4, on_order: dict | None = None) -> None:
+    """`on_order` = {symbol: shares} of account-only orders still working (e.g. a momentum
+    split fix): Alpaca is expected to hold the ledger's position minus those shares."""
+    exp, act = dict(ledger.holdings), api.positions()
+    for s, q in (on_order or {}).items():
+        exp[s] = exp.get(s, 0.0) - q
     gaps = {
         s: (exp.get(s, 0.0), act.get(s, 0.0))
         for s in sorted(exp.keys() | act.keys())

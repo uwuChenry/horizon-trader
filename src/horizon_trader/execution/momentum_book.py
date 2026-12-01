@@ -20,7 +20,9 @@ switch are checked for the whole batch, and the ledger is a virtual $5k in
 data/live/momentum_top10_alpaca_paper/. Fractional shares; a name Alpaca can't trade
 fractionally gets whole shares. Each formation's ranking is appended to picks.csv.
 Known gaps: no dividends; a stock split after the last splits refresh breaks reconcile (it
-stops, it doesn't trade through it).
+stops, it doesn't trade through it). Alpaca's paper accounts don't apply splits at all (SNDK
+8:1 on 2026-11-20 stayed at 0.5988 shares), so `fix_unapplied_splits` buys the missing shares
+on the account; the ledger already has them from `apply_splits`.
 """
 
 from __future__ import annotations
@@ -35,6 +37,7 @@ import pandas as pd
 
 from horizon_trader.config import ExecutionSettings, LiveSettings
 from horizon_trader.execution import alpaca_book as ab
+from horizon_trader.execution.alpaca_broker import Leg, OrderSpec
 from horizon_trader.execution.ibkr_broker import GuardError
 from horizon_trader.execution.ledger import Ledger
 from horizon_trader.execution.rebalance import compute_orders
@@ -166,6 +169,66 @@ def apply_splits(ledger: Ledger, splits: pd.DataFrame, today: date) -> list[str]
     return msgs
 
 
+SPLITFIX_TRIES = 3
+SPLITFIX_DAYS = 30  # only splits executed this recently explain a position gap
+
+
+def splitfix_id(ticker: str, executed: pd.Timestamp, attempt: int) -> str:
+    return f"{LEDGER}-splitfix-{ticker}-{executed:%Y%m%d}-{attempt}"
+
+
+def fix_unapplied_splits(api, ledger: Ledger, splits: pd.DataFrame, today: date,
+                         prices: dict[str, float], limits: LiveSettings = LIMITS,
+                         ) -> dict[str, float]:  # fmt: skip
+    """Alpaca's paper accounts don't apply stock splits (Alpaca forum, and SNDK 8:1 on
+    2026-11-20). When a position gap is exactly a recent unapplied split (Alpaca shares x
+    ratio == ledger shares), send a market DAY order for the difference on the account, with
+    a 'splitfix' client id that `sync_fills` never books: the ledger got those shares from
+    `apply_splits`. Returns {ticker: shares on order}; reconcile expects them until they fill.
+    Any other gap is left for reconcile to stop on."""
+    held = api.positions()
+    t0 = pd.Timestamp(today)
+    since = t0 - pd.Timedelta(days=SPLITFIX_DAYS)
+    recent = splits[(splits["execution_date"] <= t0) & (splits["execution_date"] > since)]
+    on_order = {}
+    for ticker, want in ledger.holdings.items():
+        have = held.get(ticker, 0.0)
+        gap = want - have
+        if abs(gap) <= 1e-4:
+            continue
+        for ev in recent[recent["ticker"] == ticker].itertuples():
+            if ev.split_from <= 0 or ev.split_to <= 0:
+                continue
+            ratio = ev.split_to / ev.split_from
+            if not math.isclose(have * ratio, want, rel_tol=1e-4, abs_tol=1e-4):
+                continue
+            for attempt in range(1, SPLITFIX_TRIES + 1):
+                cid = splitfix_id(ticker, ev.execution_date, attempt)
+                info = api.order(cid)
+                if info is not None and info.final:
+                    continue  # an earlier try ended (unfilled, or the gap would be gone)
+                if info is None:
+                    if ab.kill_switch_path().exists():
+                        raise GuardError("kill switch is on; not sending the split fix")
+                    value = abs(gap) * float(prices[ticker])
+                    if value > limits.max_order_value:
+                        raise GuardError(f"{ticker} split fix ${value:,.0f} > order cap")
+                    side = "buy" if gap > 0 else "sell"
+                    info = api.submit(OrderSpec(cid, (Leg(ticker, side),), round(abs(gap), 6),
+                                                None))  # fmt: skip
+                    if info.status in ab.REJECTED:
+                        raise GuardError(f"Alpaca rejected the {ticker} split fix: {info.status}")
+                    log.warning("Alpaca paper didn't apply %s %g:%g on %s: %s %.4f shares (%s)",
+                                ticker, ev.split_to, ev.split_from,
+                                f"{ev.execution_date:%Y-%m-%d}", side, abs(gap), cid)  # fmt: skip
+                on_order[ticker] = gap
+                break
+            else:
+                raise GuardError(f"{ticker}: {SPLITFIX_TRIES} split-fix orders ended unfilled")
+            break
+    return on_order
+
+
 def previous_session(api, today: date) -> date:
     for back in range(1, 10):
         day = today - timedelta(days=back)
@@ -264,7 +327,8 @@ def run(dry_run: bool = False, api=None, root=None, now: pd.Timestamp | None = N
         log.warning("split applied to the ledger: %s", msg)
     ledger.save()
     log.info("%d new fills booked", booked)
-    ab.reconcile(api, ledger)
+    split_fixes = fix_unapplied_splits(api, ledger, splits, today, prices)
+    ab.reconcile(api, ledger, on_order=split_fixes)
     write_picks(ledger, data, ranking)
     equity = ledger.record_equity(asof, prices)
     log.info(f"equity ${equity:,.2f}, cash ${ledger.cash:,.2f}")
@@ -273,6 +337,9 @@ def run(dry_run: bool = False, api=None, root=None, now: pd.Timestamp | None = N
         return targets, []
     orders = compute_orders(targets, ledger.positions(), prices, ledger.equity(prices),
                             ExecutionSettings())  # fmt: skip
+    if skipped := [o.symbol for o in orders if o.symbol in split_fixes]:
+        log.info("not trading %s today: its split fix is still on order", ", ".join(skipped))
+        orders = [o for o in orders if o.symbol not in split_fixes]
     orders = whole_shares_where_needed(api, orders, ledger)
     for o in orders:
         log.info("%+.4f %s @ ~%.2f", o.quantity, o.symbol, prices[o.symbol])

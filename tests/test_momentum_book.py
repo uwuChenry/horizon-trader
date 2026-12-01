@@ -142,3 +142,61 @@ def test_refuses_during_market_hours_and_stale_data(tmp_path):
     with pytest.raises(GuardError, match="download it first"):
         MB.run(api=api, root=tmp_path, now=BEFORE_OPEN, data=stale)
     assert api.sent == []
+
+
+def test_unapplied_paper_split_is_bought_once_and_expected_by_reconcile(tmp_path):
+    from horizon_trader.execution import alpaca_book as ab
+
+    api = FakeAlpaca()
+    api.held = {"S02": 0.5, "S03": 1.0}  # Alpaca paper ignored S02's 8:1 split on 11-20
+    led = Ledger(name=MB.LEDGER, cash=0.0, holdings={"S02": 4.0, "S03": 1.0}, root=tmp_path)
+    prices = {"S02": 10.0, "S03": 50.0}
+    fixes = MB.fix_unapplied_splits(api, led, SPLITS, date(2026, 11, 23), prices)
+    assert fixes == {"S02": pytest.approx(3.5)}
+    assert [(s.legs[0].symbol, s.legs[0].side, s.qty) for s in api.sent] == [("S02", "buy", 3.5)]
+    assert "splitfix" in api.sent[0].client_id
+    ab.reconcile(api, led, on_order=fixes)  # the working order explains the gap
+    with pytest.raises(GuardError):
+        ab.reconcile(api, led)
+    assert MB.fix_unapplied_splits(api, led, SPLITS, date(2026, 11, 23), prices) == fixes
+    assert len(api.sent) == 1  # a rerun doesn't resend
+    api.open_fill(prices)
+    assert MB.fix_unapplied_splits(api, led, SPLITS, date(2026, 11, 24), prices) == {}
+    ab.reconcile(api, led)
+
+
+def test_only_an_exact_recent_split_explains_a_gap(tmp_path):
+    api = FakeAlpaca()
+    led = Ledger(name=MB.LEDGER, cash=0.0, holdings={"S02": 4.0}, root=tmp_path)
+    api.held = {"S02": 1.0}  # 4x, but the split was 8:1: a real gap, left to reconcile
+    assert MB.fix_unapplied_splits(api, led, SPLITS, date(2026, 11, 23), {"S02": 10.0}) == {}
+    api.held = {"S02": 0.5}  # exact 8:1, but executed more than 30 days ago
+    assert MB.fix_unapplied_splits(api, led, SPLITS, date(2027, 1, 5), {"S02": 10.0}) == {}
+    assert api.sent == []
+    with pytest.raises(GuardError, match="order cap"):  # the order caps still apply
+        MB.fix_unapplied_splits(api, led, SPLITS, date(2026, 11, 23), {"S02": 1_000.0})
+
+
+def test_run_buys_back_a_skipped_split_without_booking_it(tmp_path):
+    api, d = FakeAlpaca(), data(panel())
+    targets, _ = MB.run(api=api, root=tmp_path, now=BEFORE_OPEN, data=d)
+    api.open_fill(d["close"].iloc[-1].to_dict())
+    MB.run(api=api, root=tmp_path, now=BEFORE_OPEN, data=d)  # books the fills
+    led = Ledger.load(MB.LEDGER, MB.STARTING_CASH, tmp_path)
+    name = targets.index[0]
+    before = led.holdings[name]
+    led.holdings[name] = before * 8  # the ledger applied an 8:1 split, Alpaca paper didn't
+    led.save()
+    split = pd.DataFrame({"ticker": [name], "execution_date": [pd.Timestamp("2026-11-05")],
+                          "split_from": [1.0], "split_to": [8.0]})  # fmt: skip
+    n = len(api.sent)
+    MB.run(api=api, root=tmp_path, now=BEFORE_OPEN, data=d | {"splits": split})
+    new = api.sent[n:]
+    assert [s.legs[0].symbol for s in new if "splitfix" in s.client_id] == [name]
+    assert not [s for s in new if "splitfix" not in s.client_id and s.legs[0].symbol == name]
+    api.open_fill(d["close"].iloc[-1].to_dict())
+    MB.run(api=api, root=tmp_path, now=BEFORE_OPEN, data=d | {"splits": split})
+    led = Ledger.load(MB.LEDGER, MB.STARTING_CASH, tmp_path)
+    assert led.holdings[name] == pytest.approx(before * 8)
+    assert api.held[name] == pytest.approx(before * 8)
+    assert not led.fills()["exec_id"].astype(str).str.contains("splitfix").any()
