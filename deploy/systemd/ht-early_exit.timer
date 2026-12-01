@@ -1,0 +1,11 @@
+[Unit]
+Description=horizon-trader early-close journal-trade exits (acts only on 13:00 closes)
+
+[Timer]
+OnCalendar=Mon..Fri 12:15 America/New_York
+Unit=ht-job@early_exit.service
+Persistent=false
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

@@ -9,6 +9,8 @@
 #   09:25 Mon-Fri  noise        QQQ noise area, runs until ~16:05
 #   09:40 Mon-Fri  contest_watch  AI contest: fills, broker stops, option stops (no LLM), to ~15:50
 #   09:40 Mon-Fri  options_0dte_open   SPY/QQQ 0DTE quotes after the open (options_0dte.ps1)
+#   12:15 Mon-Fri  early_exit   only on 13:00 closes: journal-trade exits (before Alpaca's sellout)
+#   12:40 Mon-Fri  early_close  only on 13:00 closes: 0DTE close snapshot + option chains
 #   13:30 Mon-Fri  contest      AI contest trader on its Alpaca paper account
 #   14:30 Mon-Fri  canary       login check + one tiny codex exec call before the journal
 #   14:30 Mon-Fri  journal_v2   gpt-6.2-astra + Claude Opus vote on tomorrow (no orders)
@@ -45,6 +47,8 @@ $jobs = @(
     @{Name = "journal_v2"; At = "14:30"; Hours = 2},
     @{Name = "journal"; At = "15:00"},
     @{Name = "options_0dte_open"; Script = "options_0dte"; At = "09:40"; Hours = 1},
+    @{Name = "early_exit"; At = "12:15"; Hours = 1},
+    @{Name = "early_close"; At = "12:40"; Hours = 1},
     @{Name = "options_log"; At = "15:35"},
     @{Name = "journal_trade"; At = "15:15"; Hours = 1},
     @{Name = "options_0dte_close"; Script = "options_0dte"; At = "15:50"; Hours = 1},

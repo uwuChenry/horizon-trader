@@ -59,6 +59,8 @@ JOBS = (
     "options_0dte",
     "journal_v2",
     "journal_trade",
+    "early_exit",
+    "early_close",
     "evening",
     "llm_monthly",
 )
@@ -97,6 +99,12 @@ def _journal_alpaca_enabled() -> bool:
     """Both journal-trade paper accounts (TQQQ and options) have keys."""
     return all(os.environ.get(f"ALPACA_JOURNAL_{k}_API_KEY", "").startswith("PK")
                for k in ("TQQQ", "OPTIONS"))  # fmt: skip
+
+
+def zero_dte_session_open(today: date, now: datetime | None = None) -> bool:
+    """False for the 15:50 0DTE run on a 13:00 early close: the options have already expired."""
+    now = now or datetime.now(NY)
+    return not (today in EARLY_CLOSES and now.hour >= 13)
 
 
 def job_steps(job: str, today: date) -> tuple[Step, ...]:
@@ -164,16 +172,17 @@ def job_steps(job: str, today: date) -> tuple[Step, ...]:
         return (Step("contest", contest, ("run",), "contest", timeout=3000),)
     if job == "contest_watch":  # no LLM: fills, broker stops, option stops/targets, all day
         return (Step("contest watch", contest, ("watch",), "contest-watch"),)
+    early = today in EARLY_CLOSES
+    options_capture = Step(
+        "options capture",
+        "horizon_trader.datasources.ibkr_options_log",
+        ("capture",),
+        "options",
+        when=lambda: not early,  # 13:00 closes: the early_close job captures at 12:40
+        timeout=3600,  # normally ~10 min; a stuck Gateway once held it for 8 hours
+    )
     if job == "options_log":
-        return (
-            Step(
-                "options capture",
-                "horizon_trader.datasources.ibkr_options_log",
-                ("capture",),
-                "options",
-                timeout=3600,  # normally ~10 min; a stuck Gateway once held it for 8 hours
-            ),
-        )
+        return (options_capture,)
     if job == "options_0dte":  # 09:40 and 15:50: today's SPY/QQQ expiry (slot set by the time)
         return (
             Step(
@@ -181,6 +190,7 @@ def job_steps(job: str, today: date) -> tuple[Step, ...]:
                 "horizon_trader.datasources.ibkr_options_log",
                 ("zero_dte",),
                 "options-0dte",
+                when=lambda: zero_dte_session_open(today),
                 timeout=600,  # ~1 min normally; a late snapshot is worth little anyway
             ),
         )
@@ -191,6 +201,7 @@ def job_steps(job: str, today: date) -> tuple[Step, ...]:
                 "horizon_trader.agents.journal_v2",
                 ("run",),
                 "journal-v2",
+                when=lambda: not early,
                 timeout=4200,  # two phases of max-effort calls, each capped at 25 min
             ),
         )
@@ -201,8 +212,40 @@ def job_steps(job: str, today: date) -> tuple[Step, ...]:
                 "horizon_trader.agents.journal_trader",
                 ("run",),
                 "journal-trade",
-                when=_journal_alpaca_enabled,
+                when=lambda: _journal_alpaca_enabled() and not early,
                 timeout=1200,
+            ),
+        )
+    if job == "early_exit":  # 12:15, acts only on 13:00 closes: sell the journal trade's positions
+        # 45 min before the close, like 15:15 on a normal day: Alpaca doesn't publish its
+        # half-day auto-liquidation time (normally 15:45 ET for QQQ options), so sell first.
+        return (
+            Step(
+                "journal trade exits (early close)",
+                "horizon_trader.agents.journal_trader",
+                ("run", "--exit-only"),
+                "journal-trade",
+                when=lambda: early and _journal_alpaca_enabled(),
+                timeout=600,
+            ),
+        )
+    if job == "early_close":  # 12:40, acts only on 13:00 closes: 0DTE close snapshot + chains
+        return (
+            Step(
+                "0DTE capture (early close)",
+                "horizon_trader.datasources.ibkr_options_log",
+                ("zero_dte", "--slot", "close"),
+                "options-0dte",
+                when=lambda: early,
+                timeout=300,
+            ),
+            Step(
+                "options capture (early close)",
+                "horizon_trader.datasources.ibkr_options_log",
+                ("capture",),
+                "options",
+                when=lambda: early,
+                timeout=900,
             ),
         )
     if job == "evening":

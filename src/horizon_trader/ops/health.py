@@ -39,6 +39,8 @@ LOG_SUFFIXES = {
     "options_0dte": ["options-0dte"],
     "journal_v2": ["journal-v2"],
     "journal_trade": ["journal-trade"],
+    "early_exit": ["journal-trade"],
+    "early_close": ["options", "options-0dte"],
     "evening": ["evening", "contest", "orb"],
     "llm_monthly": ["llm-fundamentals"],
 }

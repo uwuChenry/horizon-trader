@@ -1,0 +1,11 @@
+[Unit]
+Description=horizon-trader early-close data: 0DTE close snapshot + option chains (13:00 closes only)
+
+[Timer]
+OnCalendar=Mon..Fri 12:40 America/New_York
+Unit=ht-job@early_close.service
+Persistent=false
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

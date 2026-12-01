@@ -57,3 +57,12 @@ def test_timed_out_step_counts_as_failed(tmp_path, monkeypatch):
     assert 900 in seen
     log = (tmp_path / "logs" / f"{DAY}-orb.log").read_text()
     assert "orb sync failed: TimeoutExpired" in log
+
+
+def test_zero_dte_close_slot_skips_13h_early_closes():
+    from datetime import datetime
+
+    early = date(2026, 11, 27)
+    assert J.zero_dte_session_open(early, datetime(2026, 11, 27, 9, 40, tzinfo=J.NY))
+    assert not J.zero_dte_session_open(early, datetime(2026, 11, 27, 15, 50, tzinfo=J.NY))
+    assert J.zero_dte_session_open(date(2026, 11, 25), datetime(2026, 11, 25, 15, 50, tzinfo=J.NY))

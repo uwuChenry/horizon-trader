@@ -27,6 +27,7 @@ DIGEST_JOBS = {
     "options_log": "Option chains",
     "journal_v2": "Journal v2",
     "journal_trade": "Journal trade (Alpaca paper)",
+    "early_exit": "Journal trade exits (early close)",
     "evening": "Evening",
     "llm_monthly": "LLM fundamentals",
 }

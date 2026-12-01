@@ -542,6 +542,31 @@ def test_digest_failure_never_fails_the_job(error, capsys):
     assert "digest not sent" in capsys.readouterr().out
 
 
+EARLY = date(2026, 11, 27)  # 13:00 close
+
+
+def test_early_close_day_moves_the_afternoon_work_to_12_15_and_12_40(monkeypatch):
+    monkeypatch.setenv("ALPACA_JOURNAL_TQQQ_API_KEY", "PK-test")
+    monkeypatch.setenv("ALPACA_JOURNAL_OPTIONS_API_KEY", "PK-test")
+    fake = FakeRunner()  # 12:15: the journal trade sells, well before Alpaca's auto-liquidation
+    assert jobs.run_job("early_exit", EARLY, fake) == 0
+    assert [command[2:] for _, command, _ in fake.calls] == [
+        ["horizon_trader.agents.journal_trader", "run", "--exit-only"],
+    ]
+    fake = FakeRunner()  # 12:40: data near the close
+    assert jobs.run_job("early_close", EARLY, fake) == 0
+    assert [command[3:] for _, command, _ in fake.calls] == [
+        ["zero_dte", "--slot", "close"],
+        ["capture"],
+    ]
+    for job in ("options_log", "journal_v2", "journal_trade"):
+        fake = FakeRunner()
+        assert jobs.run_job(job, EARLY, fake) == 0 and not fake.calls
+    for job in ("early_exit", "early_close"):  # an ordinary day: both do nothing
+        fake = FakeRunner()
+        assert jobs.run_job(job, TODAY, fake) == 0 and not fake.calls
+
+
 def test_journal_trade_needs_both_alpaca_journal_accounts(monkeypatch):
     monkeypatch.setenv("ALPACA_JOURNAL_TQQQ_API_KEY", "PK-test")
     monkeypatch.delenv("ALPACA_JOURNAL_OPTIONS_API_KEY", raising=False)
