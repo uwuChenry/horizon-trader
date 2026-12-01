@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "research:qqq_levels",
+  "name": "QQQ morning reversals at prior-session levels",
+  "kind": "forward",
+  "status": "running",
+  "verdict": "Prospective weak-market QQQ study of prior-low reclaims and failed rallies at the prior high, with control levels and two broker cost models.",
+  "tags": ["qqq", "intraday", "execution"],
+  "updated": "2026-11-17",
+  "start": "2026-11-18",
+  "report": "README.md",
+  "include": ["*.md"],
+  "code": ["src/horizon_trader/intraday/qqq_levels.py"]
+}

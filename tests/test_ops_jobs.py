@@ -20,6 +20,7 @@ EXPECTED = {
         ("background", "ops.jobs", ["llm_monthly"], "morning"),
         ("run", "execution.momentum_book", ["run"], "morning"),
         ("run", "datasources.massive", ["download", "--dataset", "minute"], "morning"),
+        ("run", "intraday.qqq_levels", ["run"], "morning"),
         ("run", "intraday.scanner_log", ["compare"], "morning"),
     ],
     "scanner": [
@@ -329,7 +330,7 @@ def test_force_propagates_to_background_job():
         "llm_monthly",
         "--force",
     ]
-    assert len(fake.calls) == 6
+    assert len(fake.calls) == len(EXPECTED["morning"])
 
 
 def test_background_launch_exception_is_logged_and_morning_continues(tmp_path):
@@ -339,7 +340,7 @@ def test_background_launch_exception_is_logged_and_morning_continues(tmp_path):
         raise OSError("cannot detach")
 
     assert jobs.run_job("morning", TODAY, fake, background_launcher=broken_launcher) == 1
-    assert len(fake.calls) == 5
+    assert len(fake.calls) == len(EXPECTED["morning"]) - 1
     assert fake.calls[-1][1][-1] == "compare"
     log = (tmp_path / "logs" / f"{TODAY}-morning.log").read_text(encoding="utf-8")
     assert "llm monthly failed: OSError: cannot detach" in log
@@ -362,7 +363,7 @@ def test_background_launcher_detaches_without_waiting(platform, monkeypatch):
     monkeypatch.setattr(subprocess, "Popen", popen)
     fake = FakeRunner()
     assert jobs.run_job("morning", TODAY, fake) == 0
-    assert len(fake.calls) == 5
+    assert len(fake.calls) == len(EXPECTED["morning"]) - 1
     assert len(launches) == 1
     command, kwargs = launches[0]
     assert command == [sys.executable, "-m", "horizon_trader.ops.jobs", "llm_monthly"]

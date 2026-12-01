@@ -7,7 +7,7 @@ Each study is a folder: `README.md` (verdict first), `result.json` (status, verd
 tags, period, artifacts), an optional `protocol.md` written before the results, and
 small evidence files. Large data stays under `data/` and is referenced as `data:...`.
 
-**1** core · **4** candidate · **1** running · **2** inconclusive · **2** idea · **14** reference · **16** dead
+**1** core · **4** candidate · **2** running · **2** inconclusive · **2** idea · **14** reference · **16** dead
 
 ## Core: trading or forward-testing now
 
@@ -29,6 +29,7 @@ small evidence files. Large data stays under `data/` and is referenced as `data:
 | Study | Verdict | Period | Tags |
 |---|---|---|---|
 | [LLM fundamental scores, monthly forward test (Claude from 2026-10-01, GPT-6.1 Sol from 2026-11-05)](llm_fundamentals/README.md) | Monthly LLM scores of the 200 largest companies, forward test: claude-opus-5-5 for 2 months, then gpt-6.1-sol from 2026-11-05 (a new test). PASS after 12 runs of one model if mean 1-month rank IC > 0 (t > 1) and the top 20 beat equal weight; KILL if IC <= 0. |  | llm, stocks, fundamentals |
+| [QQQ morning reversals at prior-session levels](qqq_levels/README.md) | Prospective weak-market QQQ study of prior-low reclaims and failed rallies at the prior high, with control levels and two broker cost models. |  | qqq, intraday, execution |
 
 ## Inconclusive
 

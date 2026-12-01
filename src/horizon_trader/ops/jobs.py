@@ -111,6 +111,7 @@ def job_steps(job: str, today: date) -> tuple[Step, ...]:
                 "morning",
             ),
             Step("massive minute", massive, ("download", "--dataset", "minute"), "morning"),
+            Step("QQQ forward levels", "horizon_trader.intraday.qqq_levels", ("run",), "morning"),
             Step("scanner compare", scanner, ("compare",), "morning"),
         )
     if job == "scanner":
