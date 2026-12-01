@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { Sparkline } from "../components/charts";
 import { Card, CardTitle, ErrorState, Loading, PageHeader, STATUS } from "../components/ui";
-import { useLive, useRuns, useStudies, type Status } from "../lib/api";
+import { useLiveSummary, useRuns, useStudies, type Status } from "../lib/api";
 import { fixed, money, pct, tone } from "../lib/format";
 import { HealthList } from "./Live";
 import { StudyCard } from "./Research";
@@ -18,7 +18,7 @@ function More({ to, children }: { to: string; children: string }) {
 }
 
 export function OverviewPage() {
-  const live = useLive();
+  const live = useLiveSummary();
   const studies = useStudies();
   const runs = useRuns();
   const top = useMemo(() => (studies.data?.studies ?? []).filter((s) => !s.parent), [studies.data]);
@@ -58,11 +58,13 @@ export function OverviewPage() {
           ) : (
             <div className="space-y-4">
               {live.data!.ledgers.map((l) => {
-                const spy = l.benchmark.length ? l.benchmark[l.benchmark.length - 1].v / l.benchmark[0].v - 1 : null;
+                const b = l.benchmarks?.[0];
                 return (
-                  <Link key={l.name} to="/live" className="block rounded-lg border border-line bg-panel-2 p-4 transition-colors hover:border-line-strong">
+                  <Link key={l.name} to={`/live/${l.name}`} className="block rounded-lg border border-line bg-panel-2 p-4 transition-colors hover:border-line-strong">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <div className="text-[13px] font-semibold text-fg">{l.name.replaceAll("_", " ")}</div>
+                      <div className="text-[13px] font-semibold text-fg">
+                        {l.label ?? l.name} <span className="font-normal text-faint">· {l.broker}</span>
+                      </div>
                       <div className="num text-[11px] text-faint">
                         since {l.start} · {l.days} days
                       </div>
@@ -70,9 +72,12 @@ export function OverviewPage() {
                     <div className="mt-2 flex flex-wrap items-end gap-x-6 gap-y-1">
                       <div className="num text-2xl font-semibold text-fg">{money(l.equity_now)}</div>
                       <div className={clsx("num text-sm font-medium", tone(l.return))}>{pct(l.return, 2, true)}</div>
-                      {spy !== null && (
+                      <div className="text-xs text-muted">
+                        last day <span className={clsx("num", tone(l.day_pnl))}>{money(l.day_pnl, { sign: true, cents: true })}</span>
+                      </div>
+                      {b && (
                         <div className="text-xs text-muted">
-                          SPY <span className={clsx("num", tone(spy))}>{pct(spy, 2, true)}</span>
+                          {b.symbol} <span className={clsx("num", tone(b.return))}>{pct(b.return, 2, true)}</span>
                         </div>
                       )}
                       <div className="text-xs text-muted">

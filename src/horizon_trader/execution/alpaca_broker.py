@@ -163,6 +163,19 @@ class AlpacaPaper:
             out[p.symbol] = q
         return out
 
+    def position_marks(self) -> dict[str, float]:
+        """Alpaca's current price per open position (per-share premium for options). Display
+        only: the dashboard's marks.json, never an input to an order."""
+        out = {}
+        for p in self.trading.get_all_positions():
+            try:
+                px = float(p.current_price)
+            except (TypeError, ValueError):
+                continue
+            if px == px and px not in (float("inf"), float("-inf")):
+                out[p.symbol] = px
+        return out
+
     def option_quotes(self, symbols: list[str]) -> dict[str, tuple[float, float]]:
         """(bid, ask): live IBKR if it has every symbol (a spread's legs must come from one
         source), else Alpaca's free 'indicative' feed (approximate; OPRA needs a paid plan)."""

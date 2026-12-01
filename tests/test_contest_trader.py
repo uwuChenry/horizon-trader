@@ -382,6 +382,23 @@ def test_market_closed_syncs_without_calling_the_model(tmp_path):
     assert run.calls == [] and s["equity"] == 5_000.0
 
 
+def test_sync_writes_broker_marks_and_survives_a_marks_error(tmp_path, caplog):
+    import json
+
+    b = FakeAlpaca(is_open=False)
+    b.position_marks = lambda: {"NVDA": 201.5}
+    go(b, script(research(), decision()), tmp_path)
+    marks = json.loads((T.folder(tmp_path) / "marks.json").read_text())
+    assert marks["date"] == DAY and marks["prices"] == {"NVDA": 201.5}
+
+    def broken():
+        raise RuntimeError("Alpaca 500")
+
+    b.position_marks = broken
+    s = go(b, script(research(), decision()), tmp_path)
+    assert s["equity"] == 5_000.0 and "marks.json not written" in caplog.text
+
+
 def test_dry_run_sends_and_saves_nothing(tmp_path):
     b = FakeAlpaca()
     s = go(b, script(research([cand("NVDA")]), decision([order("NVDA")])), tmp_path,

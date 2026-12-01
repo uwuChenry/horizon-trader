@@ -147,36 +147,112 @@ export type Timeline = {
 
 export type Health = { name: string; status: "ok" | "warn" | "bad"; detail: string; last: string | null };
 
-export type Ledger = {
+export type Benchmark = { symbol: string; return: number; points?: Point[] };
+
+/** One forward test's headline numbers (/api/live/summary). */
+export type LedgerHead = {
   name: string;
+  label: string;
+  broker: string;
+  style: "intraday" | "position";
   kind: string;
+  about: string;
+  pair: string | null;
   error?: string;
   start: string | null;
   end: string | null;
+  days: number;
   start_equity: number | null;
   equity_now: number | null;
   return: number | null;
+  day_pnl: number | null;
+  day_return: number | null;
   max_dd: number | null;
-  days: number;
   cash: number | null;
+  open_positions: number;
+  pending: number;
   equity: Point[];
-  benchmark: Point[];
-  positions: { symbol: string; shares: number; unit?: "shares" | "contracts"; price: number | null; value: number | null; weight: number | null }[];
-  pending: { symbol: string; quantity: number; ref_price: number | null; asof: string }[];
-  fills: Table | null;
+  benchmarks: Benchmark[];
   account?: string | null; // Alpaca paper account behind the ledger
-  ideas?: Table | null; // AI competition follower: every journal idea and what happened to it
-  commissions: { actual: number; modeled: number; orders: number } | null;
 };
 
-export type LivePayload = {
-  ledgers: Ledger[];
+export type Position = {
+  symbol: string;
+  unit: "shares" | "contracts";
+  qty: number;
+  avg_cost: number | null;
+  last: number | null;
+  mark_date: string | null;
+  mark_source: string | null;
+  value: number | null;
+  cost: number | null;
+  unrealized: number | null;
+  unrealized_pct: number | null;
+  weight: number | null;
+  opened: string | null;
+  reconciled: boolean;
+};
+
+export type PendingOrder = { symbol: string; quantity: number; ref_price: number | null; asof: string };
+
+/** One forward test in full (/api/live/ledgers/{name}). */
+export type LedgerDetail = Omit<LedgerHead, "pending" | "benchmarks"> & {
+  benchmarks: (Benchmark & { points: Point[] })[];
+  daily_pnl: Point[];
+  drawdown: Point[];
+  positions: Position[];
+  pending: PendingOrder[];
+  realized: Table | null;
+  totals: { realized: number; unrealized: number | null; invested: number; unpriced: string[] };
+  trades: Table | null;
+  trade_stats?: {
+    trades: number;
+    win_rate: number;
+    net: number;
+    avg: number;
+    avg_R: number | null;
+    avg_entry_slip_c: number | null;
+    overnight: number;
+  };
+  pair_trades: Table | null;
+  pair_fills: Table | null;
+  pair_label?: string;
+  fills: Table | null;
+  commissions: { actual: number; modeled: number; orders: number } | null;
+  ideas?: Table | null; // retired journal follower: every idea and what happened to it
+  trading_days: string[];
+};
+
+export type LiveSummary = {
+  ledgers: LedgerHead[];
   health: Health[];
   observations: {
     days: { date: string; kinds: Record<string, number> }[];
     last_connection: Record<string, unknown> | null;
   };
   kill_switch: boolean;
+};
+
+export type DayFill = { t: number; qty: number; price: number; broker: string };
+export type LedgerDay = {
+  date: string;
+  symbol: string | null;
+  symbols: string[];
+  candles: Candle[];
+  fills: DayFill[];
+  plan: {
+    ticker: string;
+    side: number;
+    level: number;
+    stop_px: number;
+    qty: number;
+    relvol?: number;
+    or_high?: number | null;
+    or_low?: number | null;
+    decision?: string | null;
+  } | null;
+  bands: { name: string; points: Point[] }[];
+  checks: Table | null;
 };
 
 export type OrbMeta = { widths: { label: string; name: string }[]; top_n: number[]; rules: string };
@@ -324,8 +400,21 @@ export const useTimeline = (id: string, enabled = true) =>
     enabled,
   });
 
-export const useLive = () =>
-  useQuery({ queryKey: ["live"], queryFn: () => get<LivePayload>("/api/live"), refetchInterval: 60_000 });
+export const useLiveSummary = () =>
+  useQuery({ queryKey: ["live"], queryFn: () => get<LiveSummary>("/api/live/summary"), refetchInterval: 60_000 });
+export const useLedger = (name: string) =>
+  useQuery({
+    queryKey: ["ledger", name],
+    queryFn: () => get<LedgerDetail>(`/api/live/ledgers/${encodeURIComponent(name)}`),
+    refetchInterval: 60_000,
+  });
+export const useLedgerDay = (name: string, date: string | null, symbol: string | null) =>
+  useQuery({
+    queryKey: ["ledgerday", name, date, symbol],
+    queryFn: () => get<LedgerDay>(`/api/live/ledgers/${encodeURIComponent(name)}/day?${q({ date, symbol })}`),
+    enabled: !!date,
+    placeholderData: (prev) => prev,
+  });
 
 export type HealthCheck = { health: Health[]; checked_at: string };
 /** Runs every check now, with a live read-only IB Gateway connection (takes a few seconds). */

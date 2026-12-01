@@ -1,5 +1,6 @@
 """Ledger, shadow fills and the IBKR paper adapter, against a fake ib_async connection."""
 
+import json
 from types import SimpleNamespace
 
 import pandas as pd
@@ -126,6 +127,8 @@ def test_ledger_books_fills_and_round_trips(tmp_path):
     eq = pd.read_csv(Ledger.directory("t", tmp_path) / "equity.csv")
     assert len(eq) == 1 and eq["equity"].iloc[0] == pytest.approx(3999.5 + 1200)
     assert again.fills()["commission"].tolist() == [0.5]
+    marks = json.loads((Ledger.directory("t", tmp_path) / "marks.json").read_text())
+    assert marks["date"] == "2026-01-05" and marks["prices"] == {"SPY": 120.0}
 
 
 def test_ledger_holds_options_in_contracts_with_the_100x_multiplier(tmp_path):
@@ -140,6 +143,16 @@ def test_ledger_holds_options_in_contracts_with_the_100x_multiplier(tmp_path):
                    commission=0.0, modeled_commission=0.0)  # fmt: skip
     assert led.holdings == {} and led.cash == pytest.approx(30000 + 18)
 
+
+def test_marks_failure_never_stops_record_equity(tmp_path, monkeypatch):
+    import horizon_trader.execution.ledger as L
+
+    def broken(*a, **k):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(L, "write_marks", broken)
+    led = Ledger.load("t", 5000, root=tmp_path)
+    assert led.record_equity("2026-01-05", {}) == 5000
 
 
 def test_shadow_fills_at_next_open_with_costs(tmp_path):

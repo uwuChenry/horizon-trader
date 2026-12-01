@@ -2,7 +2,7 @@ import clsx from "clsx";
 import { Activity, BookOpen, BrainCircuit, CandlestickChart, LayoutDashboard, LineChart, Monitor, Moon, Sun } from "lucide-react";
 import type { ReactNode } from "react";
 import { NavLink, Outlet } from "react-router-dom";
-import { useLive } from "../lib/api";
+import { useLiveSummary } from "../lib/api";
 import { useTheme } from "../lib/theme";
 
 const NAV = [
@@ -41,7 +41,7 @@ function ThemeToggle() {
 }
 
 function HealthDot() {
-  const live = useLive();
+  const live = useLiveSummary();
   const h = live.data?.health ?? [];
   const bad = h.filter((x) => x.status !== "ok").length;
   if (!h.length) return null;

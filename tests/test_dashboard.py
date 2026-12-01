@@ -148,13 +148,65 @@ def test_file_refs_cannot_escape_research_or_data(client, ref):
 
 
 def test_live_ledger_and_health(client):
-    live = client.get("/api/live").json()
-    (ledger,) = live["ledgers"]
-    assert ledger["kind"] == "shadow" and ledger["return"] == pytest.approx(0.004)
-    assert ledger["positions"][0]["symbol"] == "SPY" and ledger["positions"][0]["price"] is None
+    live = client.get("/api/live/summary").json()
+    (head,) = live["ledgers"]
+    assert head["kind"] == "shadow" and head["return"] == pytest.approx(0.004)
+    assert head["day_pnl"] == pytest.approx(30) and head["open_positions"] == 1
+    assert "positions" not in head  # the summary stays small: details load per ledger
     names = [h["name"] for h in live["health"]]
     assert "book_shadow ledger" in names and "IB Gateway" in names
     assert live["kill_switch"] is False
+    assert client.get("/api/live").json()["ledgers"][0]["name"] == "book_shadow"
+    ledger = client.get("/api/live/ledgers/book_shadow").json()
+    (pos,) = ledger["positions"]
+    assert pos["symbol"] == "SPY" and pos["last"] is None and pos["avg_cost"] is None
+    assert ledger["daily_pnl"][-1]["v"] == pytest.approx(30) and ledger["trades"] is None
+    assert client.get("/api/live/ledgers/nope").status_code == 404
+    assert client.get("/api/live/ledgers/..%2Flive").status_code == 404
+
+
+def test_live_intraday_ledger_trades_pair_and_day_view(client):
+    from horizon_trader import config
+    from horizon_trader.datasources import massive
+
+    data = config.data_dir()
+    plan = {"ticker": "MIR", "side": -1, "level": 17.75, "stop_px": 18.82, "qty": 46}
+    for name, entry, fee in (("orb", 17.70, 1.0), ("orb_alpaca_paper", 17.75, 0.0)):
+        d = data / "live" / name
+        (d / "days").mkdir(parents=True)
+        pd.DataFrame({"date": ["2026-11-10", "2026-11-11"], "equity": [5000.0, 5020.0],
+                      "cash": 5020.0}).to_csv(d / "equity.csv", index=False)  # fmt: skip
+        pd.DataFrame({"time": ["2026-11-11 09:36:42", "2026-11-11 15:59:32"],
+                      "strategy": name, "source": "x", "symbol": "MIR", "quantity": [-46, 46],
+                      "price": [entry, 17.20], "ref_price": None, "open_price": None,
+                      "commission": fee, "modeled_commission": 0.5,
+                      "exec_id": ["a", "b"]}).to_csv(d / "fills.csv", index=False)  # fmt: skip
+        (d / "days" / "2026-11-11.json").write_text(
+            json.dumps(
+                {"plan": plan, "candidates": [{"ticker": "MIR", "or_high": 18.4, "or_low": 17.75}]}
+            )
+        )
+    out = client.get("/api/live/ledgers/orb").json()
+    assert out["style"] == "intraday" and out["trade_stats"]["trades"] == 1
+    t = dict(zip(out["trades"]["columns"], out["trades"]["rows"][0], strict=True))
+    assert t["entry_slip_c"] == pytest.approx(5.0) and t["R"] == pytest.approx(0.50 / 1.07)
+    p = dict(zip(out["pair_trades"]["columns"], out["pair_trades"]["rows"][0], strict=True))
+    assert p["entry_diff_c"] == pytest.approx(-5.0)  # Alpaca sold 5c higher
+    assert out["trading_days"] == ["2026-11-11"]
+
+    path = massive.local_path("minute", pd.Timestamp("2026-11-11").date())
+    path.parent.mkdir(parents=True)
+    ts = pd.date_range("2026-11-11 09:30", periods=3, freq="1min", tz="America/New_York")
+    pd.DataFrame({"ticker": ["MIR"] * 3, "ts": ts, "open": 18.0, "high": 18.1, "low": 17.9,
+                  "close": 18.0, "volume": 1000.0}).to_parquet(path)  # fmt: skip
+    day = client.get("/api/live/ledgers/orb/day", params={"date": "2026-11-11"}).json()
+    assert day["symbol"] == "MIR" and len(day["candles"]) == 3
+    assert day["plan"]["or_high"] == 18.4
+    assert {f["broker"] for f in day["fills"]} == {"IBKR paper", "Alpaca paper"}
+    wall = (pd.Timestamp("2026-11-11 09:30") - pd.Timestamp("1970-01-01")) // pd.Timedelta("1s")
+    assert day["candles"][0]["t"] == wall  # 09:30 New York read as UTC wall time
+    assert day["fills"][0]["t"] == wall + 6 * 60 + 42  # fills on the same clock
+    assert client.get("/api/live/ledgers/orb/day", params={"date": "x"}).status_code == 400
 
 
 def test_live_alpaca_follower_ledger_and_journal_health(client, tmp_path):
@@ -176,10 +228,12 @@ def test_live_alpaca_follower_ledger_and_journal_health(client, tmp_path):
                          "structure": "long_call", "status": "open", "qty": 4, "cost": 840.0,
                          "quote_source": "ibkr", "reason": "", "confidence": 4}}}))  # fmt: skip
     (data / "journal" / "days" / "2026-11-04").mkdir(parents=True)  # started, no decision
-    live = client.get("/api/live").json()
-    comp = next(x for x in live["ledgers"] if x["name"] == "competition_ai_paper")
-    assert comp["kind"] == "paper" and comp["account"] == "PA9"
-    assert comp["positions"][0]["unit"] == "contracts" and comp["positions"][0]["price"] is None
+    live = client.get("/api/live/summary").json()
+    head = next(x for x in live["ledgers"] if x["name"] == "competition_ai_paper")
+    assert head["kind"] == "paper" and head["account"] == "PA9"
+    comp = client.get("/api/live/ledgers/competition_ai_paper").json()
+    assert comp["positions"][0]["unit"] == "contracts" and comp["positions"][0]["last"] is None
+    assert comp["totals"]["unpriced"] == ["SPY261218C00770000"]
     assert comp["ideas"]["total"] == 1 and "quote_source" in comp["ideas"]["columns"]
     journal = next(h for h in live["health"] if h["name"].startswith("Forecast journal"))
     assert journal["status"] == "bad"  # a day folder without decision.json = a failed run
@@ -230,3 +284,24 @@ def test_live_check_runs_health_in_a_subprocess(client, monkeypatch):
     monkeypatch.setattr(L.subprocess, "run", broken)
     r = client.get("/api/live/check")
     assert r.status_code == 502 and "Gateway down" in r.json()["detail"]
+
+
+def test_option_fills_in_contracts_are_dollars_in_realized_and_round_trips(client):
+    from horizon_trader import config
+
+    d = config.data_dir() / "live" / "journal_qqq1dte_alpaca"
+    d.mkdir(parents=True)
+    pd.DataFrame({"date": ["2026-11-25", "2026-11-27"], "equity": [29_973.0, 30_018.0],
+                  "cash": [28_013.0, 30_018.0]}).to_csv(d / "equity.csv", index=False)  # fmt: skip
+    call = "QQQ261127C00614000"  # one contract bought at 19.87, sold at 20.05
+    pd.DataFrame({"time": ["2026-11-25 15:15:12", "2026-11-27 12:15:20"], "strategy": d.name,
+                  "source": "alpaca", "symbol": call, "quantity": [1.0, -1.0],
+                  "price": [19.87, 20.05], "ref_price": None, "open_price": None,
+                  "commission": 0.0, "modeled_commission": 0.0,
+                  "exec_id": ["a", "b"]}).to_csv(d / "fills.csv", index=False)  # fmt: skip
+    (d / "state.json").write_text(json.dumps({"cash": 30_018.0, "holdings": {}, "pending": []}))
+    out = client.get(f"/api/live/ledgers/{d.name}").json()
+    assert out["totals"]["realized"] == pytest.approx(18.0)
+    t = dict(zip(out["trades"]["columns"], out["trades"]["rows"][0], strict=True))
+    assert t["qty"] == 1 and t["pnl"] == pytest.approx(18.0)
+    assert out["trade_stats"]["net"] == pytest.approx(18.0)

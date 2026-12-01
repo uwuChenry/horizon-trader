@@ -30,6 +30,8 @@ export type Line = {
   kind?: "line" | "area" | "histogram";
   width?: number;
   dashed?: boolean;
+  /** Histograms: color each bar by sign (P&L bars). */
+  signColors?: boolean;
 };
 
 type Fmt = "money" | "pct" | "ratio" | "num";
@@ -122,7 +124,11 @@ export function TimeChart({
       });
       const series: { name: string; s: ISeriesApi<SeriesType> }[] = [];
       colored.forEach((l, i) => {
-        const data = l.points.map((p) => ({ time: ts(p.t), value: p.v }));
+        const data = l.points.map((p) => ({
+          time: ts(p.t),
+          value: p.v,
+          ...(l.signColors ? { color: p.v >= 0 ? k.pos : k.neg } : {}),
+        }));
         let s: ISeriesApi<SeriesType>;
         if (l.kind === "area") {
           s = chart.addSeries(AreaSeries, {
@@ -207,6 +213,7 @@ export function CandleChart({
   lines = [],
   marks = [],
   volume = false,
+  overlays = [],
 }: {
   candles: Candle[];
   height?: number;
@@ -214,6 +221,8 @@ export function CandleChart({
   lines?: PriceLine[];
   marks?: Mark[];
   volume?: boolean;
+  /** Extra line series on the price pane (e.g. the noise area's bands). */
+  overlays?: Line[];
 }) {
   return useChart(
     height,
@@ -241,7 +250,18 @@ export function CandleChart({
           title: l.title,
         });
       }
-      if (marks.length) {
+      overlays.forEach((l, i) => {
+        const o = chart.addSeries(LineSeries, {
+          color: l.color ?? SERIES[i % SERIES.length],
+          lineWidth: (l.width ?? 1.5) as never,
+          lineStyle: l.dashed ? LineStyle.Dashed : LineStyle.Solid,
+          priceLineVisible: false,
+          lastValueVisible: false,
+          crosshairMarkerVisible: false,
+        });
+        o.setData(l.points.map((p) => ({ time: ts(p.t), value: p.v })));
+      });
+      if (marks.length && candles.length) {
         const times = candles.map((c) => c.t);
         const snap = (t: number) => {
           let best = times[0];
@@ -270,7 +290,7 @@ export function CandleChart({
       }
       chart.applyOptions({ grid: { vertLines: { color: k.grid }, horzLines: { color: k.grid } } });
     },
-    [candles, lines, marks, volume, height],
+    [candles, lines, marks, volume, height, overlays],
   );
 }
 

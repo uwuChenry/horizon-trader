@@ -17,6 +17,7 @@ Known gap: dividends are not credited, so the ledger trails a real account by th
 from __future__ import annotations
 
 import json
+import math
 import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -137,7 +138,8 @@ class Ledger:
         self._append("fills.csv", pd.DataFrame([row], columns=FILL_COLUMNS))
 
     def record_equity(self, date: str, prices: dict[str, float]) -> float:
-        """Upsert today's equity row (a second run on the same date replaces the first)."""
+        """Upsert today's equity row (a second run on the same date replaces the first) and
+        save the prices it used in marks.json, so the dashboard's positions add up to it."""
         equity = self.equity(prices)
         path = self.directory(self.name, self.root) / "equity.csv"
         row = pd.DataFrame([{"date": date, "equity": equity, "cash": self.cash}])
@@ -146,6 +148,10 @@ class Ledger:
             row = pd.concat([old[old["date"] != date], row], ignore_index=True)
         path.parent.mkdir(parents=True, exist_ok=True)
         row.to_csv(path, index=False)
+        try:  # display only: a failure here must never stop a trading run
+            write_marks(path.parent, date, {s: prices[s] for s in self.holdings})
+        except (OSError, TypeError, ValueError):
+            pass
         return equity
 
     def fills(self) -> pd.DataFrame:
@@ -156,6 +162,17 @@ class Ledger:
         path = self.directory(self.name, self.root) / filename
         path.parent.mkdir(parents=True, exist_ok=True)
         df.to_csv(path, mode="a", header=not path.exists(), index=False)
+
+
+def write_marks(folder: Path, date: str, prices: dict[str, float]) -> None:
+    """marks.json: the price of each held symbol behind the latest equity row (display only;
+    never read back by a trading run). Non-finite prices are dropped."""
+    clean = {s: float(p) for s, p in prices.items() if p is not None and math.isfinite(p)}
+    marks = {"date": date, "written": pd.Timestamp.now(tz="UTC").isoformat(), "prices": clean}
+    folder.mkdir(parents=True, exist_ok=True)
+    tmp = folder / "marks.json.tmp"
+    tmp.write_text(json.dumps(marks, indent=1), encoding="utf-8")
+    tmp.replace(folder / "marks.json")
 
 
 def fill_pending_at_open(ledger: Ledger, opens: pd.DataFrame, costs: CostModel) -> int:

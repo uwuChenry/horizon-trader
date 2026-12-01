@@ -63,6 +63,7 @@ from horizon_trader.agents.competition import (
     tick_up,
 )
 from horizon_trader.execution.alpaca_broker import NY, Leg, OrderInfo, OrderSpec
+from horizon_trader.execution.ledger import write_marks
 
 log = logging.getLogger(__name__)
 
@@ -171,6 +172,18 @@ def write_ledger_files(acct: dict, positions: dict, state: dict, today: str, roo
     ]  # fmt: skip
     st = {"cash": acct["cash"], "holdings": positions, "pending": pending}
     (d / "state.json").write_text(json.dumps(st, indent=2), encoding="utf-8")
+
+
+def write_position_marks(broker, today: str, root) -> None:
+    """marks.json (the broker's current prices) so the dashboard's positions add up to the
+    account's equity. Display only: an error here is logged and never stops the run."""
+    marks = getattr(broker, "position_marks", None)
+    if marks is None:
+        return
+    try:
+        write_marks(folder(root), today, marks())
+    except Exception as exc:  # noqa: BLE001 - an Alpaca/API error must not fail the sync
+        log.warning("marks.json not written: %s", exc)
 
 
 class SessionLog:
@@ -1085,6 +1098,7 @@ def _finish(broker, state, summary, today, root, dry_run) -> dict:
     acct = broker.account()
     if not dry_run:
         write_ledger_files(acct, broker.positions(), state, today, root)
+        write_position_marks(broker, today, root)
         save_state(state, root)
     summary["equity"] = acct["equity"]
     return summary

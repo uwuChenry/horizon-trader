@@ -1,131 +1,51 @@
 import clsx from "clsx";
 import { useState } from "react";
-import { CircleCheck, CircleAlert, CircleX, OctagonX, RefreshCw, Stethoscope } from "lucide-react";
-import { TimeChart } from "../components/charts";
-import { Bars } from "../components/charts";
-import { Button, Callout, Card, CardTitle, DataTable, Empty, ErrorState, Kpi, Loading, PageHeader } from "../components/ui";
-import { runHealthCheck, useLive, type Health, type HealthCheck, type Ledger } from "../lib/api";
-import { fixed, money, pct, tone } from "../lib/format";
-import { tokens } from "../lib/theme";
+import { ChevronDown, ChevronRight, CircleAlert, CircleCheck, CircleX, OctagonX, RefreshCw, Stethoscope } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { Sparkline } from "../components/charts";
+import { Button, Callout, Card, CardTitle, Empty, ErrorState, Loading, PageHeader } from "../components/ui";
+import { runHealthCheck, useLiveSummary, type Health, type HealthCheck, type LedgerHead, type LiveSummary } from "../lib/api";
+import { compact, money, pct, tone } from "../lib/format";
 
-export function HealthList({ items }: { items: Health[] }) {
+const STATUS_ICON = { ok: CircleCheck, warn: CircleAlert, bad: CircleX } as const;
+const STATUS_TEXT = { ok: "text-pos", warn: "text-warn", bad: "text-neg" } as const;
+
+/** Health checks, problems first; OK checks collapse into one line unless `collapseOk` is false. */
+export function HealthList({ items, collapseOk = true }: { items: Health[]; collapseOk?: boolean }) {
+  const [open, setOpen] = useState(!collapseOk);
+  const order = { bad: 0, warn: 1, ok: 2 } as const;
+  const sorted = [...items].sort((a, b) => order[a.status] - order[b.status]);
+  const problems = sorted.filter((h) => h.status !== "ok");
+  const okCount = items.length - problems.length;
+  const shown = open ? sorted : problems;
   return (
-    <div className="divide-y divide-line">
-      {items.map((h) => {
-        const Icon = h.status === "ok" ? CircleCheck : h.status === "warn" ? CircleAlert : CircleX;
-        return (
-          <div key={h.name} className="flex items-start gap-3 py-2.5">
-            <Icon className={clsx("mt-0.5 size-4 shrink-0", h.status === "ok" ? "text-pos" : h.status === "warn" ? "text-warn" : "text-neg")} />
-            <div className="min-w-0">
-              <div className="text-[13px] font-medium text-fg">{h.name}</div>
-              <div className="text-xs text-muted">{h.detail}</div>
+    <div>
+      {!problems.length && (
+        <div className="flex items-center gap-2 py-1.5 text-[13px] font-medium text-pos">
+          <CircleCheck className="size-4" /> All {items.length} checks OK
+        </div>
+      )}
+      <div className="divide-y divide-line">
+        {shown.map((h) => {
+          const Icon = STATUS_ICON[h.status];
+          return (
+            <div key={h.name} className="flex min-w-0 items-start gap-2.5 py-2">
+              <Icon className={clsx("mt-0.5 size-4 shrink-0", STATUS_TEXT[h.status])} />
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[13px] font-medium text-fg">{h.name}</div>
+                <div className="text-xs text-muted">{h.detail}</div>
+              </div>
             </div>
-          </div>
-        );
-      })}
+          );
+        })}
+      </div>
+      {collapseOk && okCount > 0 && (
+        <button onClick={() => setOpen((o) => !o)} className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline">
+          {open ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
+          {open ? "Hide OK checks" : `Show ${okCount} OK check${okCount > 1 ? "s" : ""}`}
+        </button>
+      )}
     </div>
-  );
-}
-
-function LedgerCard({ l }: { l: Ledger }) {
-  if (l.error) return <ErrorState error={`${l.name}: ${l.error}`} />;
-  const k = tokens();
-  const spy = l.benchmark.length ? l.benchmark[l.benchmark.length - 1].v / l.benchmark[0].v - 1 : null;
-  const c = l.commissions;
-  return (
-    <section className="space-y-4">
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h2 className="text-lg font-semibold tracking-tight text-fg">{l.name.replaceAll("_", " ")}</h2>
-        <span className="rounded-full bg-panel-2 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-muted">{l.kind}</span>
-        {l.account && <span className="num text-xs text-muted">Alpaca {l.account}</span>}
-        <span className="num text-xs text-faint">
-          {l.start} → {l.end} · {l.days} days
-        </span>
-      </div>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        <Kpi label="Equity" value={money(l.equity_now)} sub={`from ${money(l.start_equity)}`} />
-        <Kpi label="Return" value={pct(l.return, 2, true)} tone={tone(l.return)} />
-        <Kpi label="SPY same period" value={pct(spy, 2, true)} tone={tone(spy)} sub={spy !== null && l.return !== null ? `${pct(l.return - spy, 2, true)} vs SPY` : undefined} />
-        <Kpi label="Max drawdown" value={pct(l.max_dd)} tone="text-neg" />
-        <Kpi label="Cash" value={money(l.cash)} />
-        <Kpi label="Commissions" value={money(c?.actual, { cents: true })} sub={c ? `${c.orders} orders · model ${money(c.modeled, { cents: true })}` : undefined} />
-      </div>
-      <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
-        <Card>
-          <TimeChart
-            title="Equity vs SPY (rescaled)"
-            height={300}
-            lines={[{ name: "ledger", points: l.equity }, ...(l.benchmark.length ? [{ name: "SPY", points: l.benchmark, color: k.faint, dashed: true }] : [])]}
-          />
-        </Card>
-        <Card>
-          <CardTitle sub="Shares from the ledger, marked at the last cached close">Positions</CardTitle>
-          {l.positions.length ? (
-            <Bars
-              format={(v) => pct(v)}
-              rows={l.positions.map((p) => ({
-                label: p.symbol,
-                value: p.weight ?? 0,
-                note: p.unit === "contracts" ? `${fixed(p.shares, 0, true)} contracts` : `${fixed(p.shares, p.shares < 10 ? 3 : 1)} sh`,
-              }))}
-            />
-          ) : (
-            <Empty>Flat.</Empty>
-          )}
-          {!!l.pending.length && (
-            <div className="mt-4 border-t border-line pt-3">
-              <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-faint">Pending for next open</div>
-              {l.pending.map((p, i) => (
-                <div key={i} className="flex justify-between py-0.5 text-[13px]">
-                  <span className={clsx("font-medium", p.quantity >= 0 ? "text-pos" : "text-neg")}>
-                    {p.quantity >= 0 ? "BUY" : "SELL"} {p.symbol}
-                  </span>
-                  <span className="num text-muted">
-                    {fixed(Math.abs(p.quantity), 4)}
-                    {p.ref_price != null && <> @ ~{fixed(p.ref_price)}</>} · {p.asof}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </Card>
-      </div>
-      {l.ideas && (
-        <Card>
-          <CardTitle sub="Every forecast-journal idea: opened, skipped or missed, and why. Quote source ibkr = live, otherwise Alpaca's indicative feed">
-            Journal ideas
-          </CardTitle>
-          <DataTable
-            data={l.ideas}
-            dense
-            maxHeight={360}
-            columns={["id", "underlying", "structure", "confidence", "status", "qty", "limit", "cost", "quote_source", "reason", "close_reason"].map((c) => ({
-              key: c,
-              render: c === "cost" ? (v: unknown) => <span className="num">{money(v)}</span> : undefined,
-            }))}
-          />
-        </Card>
-      )}
-      {l.fills && (
-        <Card>
-          <CardTitle sub="Most recent first">Fills</CardTitle>
-          <DataTable
-            data={l.fills}
-            dense
-            maxHeight={360}
-            columns={["time", "symbol", "quantity", "price", "open_price", "commission", "modeled_commission", "source"].map((c) => ({
-              key: c,
-              render:
-                c === "quantity"
-                  ? (v: unknown) => <span className={clsx("num", tone(v))}>{fixed(v, 4, true)}</span>
-                  : c.includes("commission")
-                    ? (v: unknown) => <span className="num">{money(v, { cents: true })}</span>
-                    : undefined,
-            }))}
-          />
-        </Card>
-      )}
-    </section>
   );
 }
 
@@ -146,16 +66,12 @@ function HealthCard({ items }: { items: Health[] }) {
   };
   const when = live ? new Date(live.checked_at).toLocaleTimeString() : null;
   return (
-    <Card>
+    <Card className="min-w-0">
       <CardTitle
-        sub={
-          live
-            ? `Live check at ${when}, including a read-only IB Gateway connection`
-            : "Weekday jobs and connections from the files on disk; holidays are not excluded"
-        }
+        sub={live ? `Live check at ${when}, with a read-only IB Gateway connection` : "Scheduled jobs and data, from the files on disk"}
         right={
-          <Button onClick={run} disabled={running} title="Run every check now, with a live IB Gateway connection">
-            <Stethoscope className={clsx("size-3.5", running && "animate-pulse")} /> {running ? "Checking..." : "Run live check"}
+          <Button onClick={run} disabled={running} className="shrink-0 whitespace-nowrap" title="Run every check now, with a live IB Gateway connection">
+            <Stethoscope className={clsx("size-3.5", running && "animate-pulse")} /> {running ? "Checking…" : "Live check"}
           </Button>
         }
       >
@@ -167,13 +83,158 @@ function HealthCard({ items }: { items: Health[] }) {
   );
 }
 
+const OBS_KEYS: [string, string][] = [
+  ["quote", "quotes"],
+  ["execution", "executions"],
+  ["scanner", "scans"],
+  ["api_error", "API errors"],
+];
+
+function ObservationsCard({ obs }: { obs: LiveSummary["observations"] }) {
+  return (
+    <Card className="min-w-0">
+      <CardTitle sub="The 09:24 read-only observer session, last 14 logged days">IBKR connection</CardTitle>
+      {obs.days.length ? (
+        <div className="divide-y divide-line">
+          {[...obs.days].reverse().map((d) => {
+            const ok = (d.kinds.connected ?? 0) + (d.kinds.account ?? 0) > 0;
+            const failed = d.kinds.connection_failed ?? 0;
+            const parts = ok
+              ? OBS_KEYS.filter(([k]) => d.kinds[k]).map(([k, label]) => `${compact(d.kinds[k])} ${label}`)
+              : [failed ? "connection failed" : "no connection"];
+            return (
+              <div key={d.date} className="flex min-w-0 items-center gap-3 py-1.5 text-xs">
+                <span className={clsx("size-2 shrink-0 rounded-full", ok ? "bg-pos" : failed ? "bg-neg" : "bg-faint")} />
+                <span className="num w-20 shrink-0 text-muted">{d.date}</span>
+                <span className={clsx("min-w-0 flex-1 truncate", ok ? "text-faint" : "text-neg")} title={JSON.stringify(d.kinds)}>
+                  {parts.join(" · ") || "connected"}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <Empty>No observations logged.</Empty>
+      )}
+    </Card>
+  );
+}
+
+/** Drawdowns under 0.05% read as flat, not red. */
+export const ddTone = (v: number | null) => (v !== null && v < -0.0005 ? "text-neg" : "text-muted");
+
+function vsBench(l: LedgerHead) {
+  const b = l.benchmarks[0];
+  if (!b || l.return === null) return null;
+  return { symbol: b.symbol, diff: l.return - b.return, ret: b.return };
+}
+
+function FreshDot({ h }: { h?: Health }) {
+  if (!h) return null;
+  return <span title={h.detail} className={clsx("inline-block size-1.5 rounded-full", h.status === "ok" ? "bg-pos" : h.status === "warn" ? "bg-warn" : "bg-neg")} />;
+}
+
+function LedgerTable({ ledgers, health }: { ledgers: LedgerHead[]; health: Health[] }) {
+  const navigate = useNavigate();
+  const groups: [string, LedgerHead[]][] = [
+    ["Position books (held for days to months)", ledgers.filter((l) => l.style !== "intraday")],
+    ["Intraday (flat every night)", ledgers.filter((l) => l.style === "intraday")],
+  ];
+  const fresh = Object.fromEntries(health.map((h) => [h.name, h]));
+  const th = "whitespace-nowrap px-3 py-2 text-[11px] font-medium uppercase tracking-wider text-faint";
+  return (
+    <div className="-mx-4 overflow-x-auto sm:-mx-5">
+      <table className="w-full min-w-[760px] border-collapse text-[13px]">
+        <thead>
+          <tr className="border-b border-line">
+            <th className={clsx(th, "pl-4 text-left sm:pl-5")}>Strategy</th>
+            <th className={clsx(th, "text-right")}>Equity</th>
+            <th className={clsx(th, "text-right")}>Last day</th>
+            <th className={clsx(th, "text-right")}>Total</th>
+            <th className={clsx(th, "text-right")}>vs benchmark</th>
+            <th className={clsx(th, "text-right")}>Max DD</th>
+            <th className={clsx(th, "text-right")}>Open</th>
+            <th className={clsx(th, "w-28")}>Equity</th>
+            <th className={clsx(th, "pr-4 text-right sm:pr-5")}>Updated</th>
+          </tr>
+        </thead>
+        {groups.map(([title, rows]) =>
+          rows.length ? (
+            <tbody key={title}>
+              <tr>
+                <td colSpan={9} className="bg-panel-2/60 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted sm:px-5">
+                  {title}
+                </td>
+              </tr>
+              {rows.map((l) => {
+                if (l.error)
+                  return (
+                    <tr key={l.name} className="border-b border-line/60">
+                      <td colSpan={9} className="px-4 py-2 text-neg sm:px-5">
+                        {l.name}: {l.error}
+                      </td>
+                    </tr>
+                  );
+                const v = vsBench(l);
+                return (
+                  <tr key={l.name} onClick={() => navigate(`/live/${l.name}`)} className="cursor-pointer border-b border-line/60 last:border-0 hover:bg-hover">
+                    <td className="py-2.5 pl-4 pr-3 sm:pl-5">
+                      <Link to={`/live/${l.name}`} onClick={(e) => e.stopPropagation()} className="font-medium text-fg hover:text-accent">
+                        {l.label}
+                      </Link>
+                      <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-faint">
+                        <span>{l.broker}</span>
+                        <span>·</span>
+                        <span className="num">since {l.start}</span>
+                      </div>
+                    </td>
+                    <td className="num px-3 text-right font-medium text-fg">{money(l.equity_now)}</td>
+                    <td className={clsx("num px-3 text-right", tone(l.day_pnl))}>
+                      {money(l.day_pnl, { sign: true, cents: true })}
+                      <div className="text-[11px]">{pct(l.day_return, 2, true)}</div>
+                    </td>
+                    <td className={clsx("num px-3 text-right font-medium", tone(l.return))}>{pct(l.return, 2, true)}</td>
+                    <td className="num px-3 text-right">
+                      {v ? (
+                        <>
+                          <span className={tone(v.diff)}>{pct(v.diff, 2, true)}</span>
+                          <div className="text-[11px] text-faint">{v.symbol} {pct(v.ret, 2, true)}</div>
+                        </>
+                      ) : (
+                        <span className="text-faint">cash</span>
+                      )}
+                    </td>
+                    <td className={clsx("num px-3 text-right", ddTone(l.max_dd))}>{pct(l.max_dd)}</td>
+                    <td className="num px-3 text-right text-muted">
+                      {l.open_positions || "–"}
+                      {l.pending > 0 && <div className="text-[11px] text-warn">{l.pending} pending</div>}
+                    </td>
+                    <td className="px-3">
+                      <Sparkline points={l.equity} height={28} />
+                    </td>
+                    <td className="num whitespace-nowrap py-2.5 pl-3 pr-4 text-right text-xs text-muted sm:pr-5">
+                      <span className="inline-flex items-center gap-1.5">
+                        <FreshDot h={fresh[`${l.name} ledger`]} /> {l.end}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          ) : null,
+        )}
+      </table>
+    </div>
+  );
+}
+
 export function LivePage() {
-  const q = useLive();
+  const q = useLiveSummary();
   return (
     <>
       <PageHeader
         title="Live & paper"
-        sub="Forward-test ledgers under data/live, IBKR connection observations and whether the scheduled jobs ran. Read-only; refreshes every minute."
+        sub="Every forward test under data/live. Click one for positions, trades and fills. Read-only; refreshes every minute."
         right={
           <Button onClick={() => q.refetch()}>
             <RefreshCw className={clsx("size-3.5", q.isFetching && "animate-spin")} /> Refresh
@@ -185,7 +246,7 @@ export function LivePage() {
       ) : q.error ? (
         <ErrorState error={q.error} />
       ) : (
-        <div className="space-y-8">
+        <div className="space-y-4">
           {q.data!.kill_switch && (
             <Callout tone="bad">
               <div className="flex items-center gap-2 font-semibold">
@@ -193,31 +254,14 @@ export function LivePage() {
               </div>
             </Callout>
           )}
-          <div className="grid gap-4 lg:grid-cols-[1fr_1fr]">
+          <Card>
+            <CardTitle sub="Equity is each ledger's virtual account; last day = change since the previous ledger update">Forward tests</CardTitle>
+            {q.data!.ledgers.length ? <LedgerTable ledgers={q.data!.ledgers} health={q.data!.health} /> : <Empty>No ledgers under data/live yet.</Empty>}
+          </Card>
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             <HealthCard items={q.data!.health} />
-            <Card>
-              <CardTitle sub="Read-only IB Gateway sessions, last 14 logged days">IBKR observations</CardTitle>
-              <div className="space-y-1.5">
-                {[...q.data!.observations.days].reverse().map((d) => {
-                  const ok = (d.kinds.connected ?? 0) + (d.kinds.account ?? 0) > 0;
-                  const failed = d.kinds.connection_failed ?? 0;
-                  return (
-                    <div key={d.date} className="flex items-center gap-3 text-xs">
-                      <span className="num w-20 text-muted">{d.date}</span>
-                      <span className={clsx("size-2 rounded-full", ok ? "bg-pos" : failed ? "bg-neg" : "bg-faint")} />
-                      <span className="truncate text-faint">
-                        {Object.entries(d.kinds)
-                          .map(([k, n]) => `${k.replaceAll("_", " ")} ${n}`)
-                          .join(" · ")}
-                      </span>
-                    </div>
-                  );
-                })}
-                {!q.data!.observations.days.length && <Empty>No observations logged.</Empty>}
-              </div>
-            </Card>
+            <ObservationsCard obs={q.data!.observations} />
           </div>
-          {q.data!.ledgers.length ? q.data!.ledgers.map((l) => <LedgerCard key={l.name} l={l} />) : <Empty>No ledgers under data/live yet.</Empty>}
         </div>
       )}
     </>
