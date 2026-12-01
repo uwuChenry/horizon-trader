@@ -311,7 +311,7 @@ def _book(rec: dict, o: dict, info: OrderInfo, rules: Rules) -> list[dict]:
         modeled = rules.fee_model * lf.filled_qty if mult == 100 else 0.0
         rows.append({
             "time": info.filled_at or "", "strategy": LEDGER, "source": "alpaca",
-            "symbol": lf.symbol, "quantity": signed * mult, "price": px, "ref_price": ref,
+            "symbol": lf.symbol, "quantity": signed, "price": px, "ref_price": ref,
             "open_price": math.nan, "commission": 0.0, "modeled_commission": modeled,
             "exec_id": f"{info.client_id}:{lf.symbol}",
         })  # fmt: skip

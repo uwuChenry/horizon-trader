@@ -415,7 +415,7 @@ def _book(pos: dict, o: dict, info: OrderInfo) -> list[dict]:
         pos["cash_flow"] = pos.get("cash_flow", 0.0) - signed * px * mult(pos)
         rows.append({
             "time": info.filled_at or "", "strategy": LEDGER, "source": "alpaca",
-            "symbol": lf.symbol, "quantity": signed * mult(pos), "price": px,
+            "symbol": lf.symbol, "quantity": signed, "price": px,  # contracts for options
             "ref_price": pos.get("limit") if o["role"] == "open" else math.nan,
             "open_price": math.nan, "commission": 0.0, "modeled_commission": 0.0,
             "exec_id": f"{info.client_id}:{lf.symbol}",

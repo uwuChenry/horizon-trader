@@ -128,6 +128,20 @@ def test_ledger_books_fills_and_round_trips(tmp_path):
     assert again.fills()["commission"].tolist() == [0.5]
 
 
+def test_ledger_holds_options_in_contracts_with_the_100x_multiplier(tmp_path):
+    led = Ledger.load("o", 30000, root=tmp_path)
+    call = "QQQ261127C00614000"
+    led.apply_fill(time="t", source="alpaca", symbol=call, quantity=1, price=19.87,
+                   commission=0.0, modeled_commission=0.0)  # fmt: skip
+    assert led.holdings == {call: 1}
+    assert led.cash == pytest.approx(30000 - 1987)
+    assert led.equity({call: 19.6}) == pytest.approx(30000 - 1987 + 1960)
+    led.apply_fill(time="t", source="alpaca", symbol=call, quantity=-1, price=20.05,
+                   commission=0.0, modeled_commission=0.0)  # fmt: skip
+    assert led.holdings == {} and led.cash == pytest.approx(30000 + 18)
+
+
+
 def test_shadow_fills_at_next_open_with_costs(tmp_path):
     led = Ledger.load("s", 5000, root=tmp_path)
     led.add_pending([Order("SPY", 10)], {"SPY": 100.0}, "2026-01-05")

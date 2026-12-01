@@ -260,7 +260,7 @@ def test_ledger_files_for_the_dashboard(tmp_path):
     import pandas as pd
 
     fills = pd.read_csv(d / "fills.csv")
-    assert fills.loc[0, "symbol"] == CALL and fills.loc[0, "quantity"] == 400
+    assert fills.loc[0, "symbol"] == CALL and fills.loc[0, "quantity"] == 4  # contracts
     assert fills.loc[0, "price"] == 2.10 and fills.loc[0, "ref_price"] == 2.10
 
 

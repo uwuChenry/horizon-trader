@@ -8,12 +8,16 @@ account wouldn't have). Each strategy keeps its own cash, positions and fill log
     fills.csv    one row per fill: price, actual commission, the cost model's commission
     equity.csv   one row per run date
 
+Options (OCC symbols such as QQQ261127C00614000) are held in contracts at the per-share premium;
+cash and equity apply the 100x multiplier, as the dashboard does.
+
 Known gap: dividends are not credited, so the ledger trails a real account by the yield.
 """
 
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -27,6 +31,17 @@ FILL_COLUMNS = [
     "time", "strategy", "source", "symbol", "quantity", "price", "ref_price", "open_price",
     "commission", "modeled_commission", "exec_id",
 ]  # fmt: skip
+OCC = re.compile(r"^[A-Z.]{1,6}\d{6}[CP]\d{8}$")
+
+
+def is_option(symbol: str) -> bool:
+    """OCC-style option symbol (ROOT + YYMMDD + C/P + 8-digit strike), e.g. SPY261218C00770000."""
+    return bool(OCC.match(symbol))
+
+
+def multiplier(symbol: str) -> int:
+    """Dollars per unit of price for one unit held: 100 for an option contract, 1 for a share."""
+    return 100 if is_option(symbol) else 1
 
 
 @dataclass
@@ -84,7 +99,7 @@ class Ledger:
         return dict(self.holdings)
 
     def equity(self, prices: dict[str, float]) -> float:
-        return self.cash + sum(q * prices[s] for s, q in self.holdings.items())
+        return self.cash + sum(q * prices[s] * multiplier(s) for s, q in self.holdings.items())
 
     # -- bookkeeping ---------------------------------------------------------------------
     def add_pending(self, orders: list[Order], prices: dict[str, float], asof: str) -> None:
@@ -104,8 +119,9 @@ class Ledger:
         open_price: float = float("nan"),
         exec_id: str = "",
     ) -> None:
-        """Book one fill: cash, position and a row in fills.csv. `quantity` is signed."""
-        self.cash -= quantity * price + commission
+        """Book one fill: cash, position and a row in fills.csv. `quantity` is signed, in shares
+        or option contracts (`price` per share either way)."""
+        self.cash -= quantity * price * multiplier(symbol) + commission
         new_qty = self.holdings.get(symbol, 0.0) + quantity
         if abs(new_qty) < 1e-9:
             self.holdings.pop(symbol, None)
