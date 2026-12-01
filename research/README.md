@@ -7,7 +7,7 @@ Each study is a folder: `README.md` (verdict first), `result.json` (status, verd
 tags, period, artifacts), an optional `protocol.md` written before the results, and
 small evidence files. Large data stays under `data/` and is referenced as `data:...`.
 
-**1** core · **5** candidate · **2** running · **2** inconclusive · **2** idea · **14** reference · **19** dead
+**1** core · **5** candidate · **2** running · **3** inconclusive · **2** idea · **14** reference · **19** dead
 
 ## Core: trading or forward-testing now
 
@@ -36,6 +36,7 @@ small evidence files. Large data stays under `data/` and is referenced as `data:
 
 | Study | Verdict | Period | Tags |
 |---|---|---|---|
+| [Wall Street analysts: do rating changes and price targets predict returns?](analyst_ratings/README.md) | The edge is the overnight jump (+1.6% upgrades, -1.9% downgrades). Upgrades then drift +0.76% vs EW in 20 days (t 2.8, pass), downgrades don't (fail), target upside predicts nothing (t 0.5, fail); targets hit 40% at 12 months. | 2021-12 to 2026-11 | stocks, events, analysts |
 | [Following Serenity (@aleabitoreddit): does it pay?](serenity/README.md) | Following his cashtags made money but trailed SMH (34% vs 88% CAGR). His bearish calls carry information (-23.5% vs SMH over 60 days). Forward test pending. |  | social, stocks, llm |
 | [Shared-account capital comparison](shared_account/README.md) | Replaying the combined portfolio in one account at $5k-$20k: minimum commissions, whole shares and shared buying power break the return-stream estimate. No allocation met the objective. | 2021-11 to 2026-09 | portfolio, execution |
 

@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "id": "research:analyst_ratings",
+  "name": "Wall Street analysts: do rating changes and price targets predict returns?",
+  "kind": "research",
+  "status": "inconclusive",
+  "verdict": "The edge is the overnight jump (+1.6% upgrades, -1.9% downgrades). Upgrades then drift +0.76% vs EW in 20 days (t 2.8, pass), downgrades don't (fail), target upside predicts nothing (t 0.5, fail); targets hit 40% at 12 months.",
+  "tags": [
+    "stocks",
+    "events",
+    "analysts"
+  ],
+  "updated": "2026-11-30",
+  "start": "2021-12-01",
+  "end": "2026-11-27",
+  "report": "README.md",
+  "include": [
+    "*.md",
+    "tables/*.csv"
+  ],
+  "code": [
+    "src/horizon_trader/analysts"
+  ]
+}
