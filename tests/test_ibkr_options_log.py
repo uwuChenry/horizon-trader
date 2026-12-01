@@ -202,3 +202,102 @@ def test_capture_reports_missing_when_yahoo_fails_too(tmp_path, monkeypatch):
     m = L.capture(date(2026, 11, 5), ib=NoDataIB(), yahoo=broken)
     assert L.missing(m) == ["SPY"] and "rate limited" in m["underlyings"]["SPY"]["yahoo_error"]
     assert not (tmp_path / "ibkr" / "options" / "2026-11-05" / "SPY.parquet").exists()
+
+
+class Clock:
+    def __init__(self):
+        self.t = 0.0
+
+    def monotonic(self):
+        return self.t
+
+
+class LateIB(FakeIB):
+    """Option quotes arrive `delay(n)` seconds after the n-th option request (None = never),
+    on a fake clock that `sleep` advances: how IBKR answers once ib_async throttles requests."""
+
+    def __init__(self, clock, delay):
+        super().__init__()
+        self.clock, self.delay, self.pending, self.option_reqs = clock, delay, [], 0
+
+    def reqMktData(self, c, ticks, snap, reg):
+        full = super().reqMktData(c, ticks, snap, reg)
+        if c.secType == "STK":
+            return full
+        wait = self.delay(self.option_reqs)
+        self.option_reqs += 1
+        blank = Tick(contract=c, bid=float("nan"), ask=float("nan"), bidSize=None, askSize=None,
+                     last=None, volume=None, callOpenInterest=None, putOpenInterest=None,
+                     modelGreeks=None, marketDataType=1)  # fmt: skip
+        if wait is not None:
+            self.pending.append((self.clock.t + wait, blank, vars(full)))
+        return blank
+
+    def sleep(self, s):
+        self.clock.t += s
+        for when, blank, full in self.pending:
+            if self.clock.t >= when:
+                vars(blank).update(full)
+
+
+def options(n):
+    from ib_async import Option
+
+    return [Option("SPY", "20261127", 90.0 + i, "P", "SMART") for i in range(n)]
+
+
+def test_snapshot_waits_past_slow_quotes_then_stops_when_complete(monkeypatch):
+    # Quotes 4 s after the request: the old fixed 3 s wait stored all of them empty.
+    clock = Clock()
+    monkeypatch.setattr(L, "time", SimpleNamespace(monotonic=clock.monotonic))
+    ib = LateIB(clock, lambda n: 4.0)
+    rows = L.snapshot_rows(ib, options(10), "now")
+    assert all(r["bid"] == 1.0 and r["iv"] == 0.2 for r in rows)
+    assert 4.0 <= clock.t < 4.5 and ib.lines == 0  # stopped as soon as all arrived; released
+
+
+def test_snapshot_stops_once_quotes_stop_arriving(monkeypatch):
+    clock = Clock()
+    monkeypatch.setattr(L, "time", SimpleNamespace(monotonic=clock.monotonic))
+    ib = LateIB(clock, lambda n: 1.0 if n % 2 else None)  # half never quote (no market)
+    rows = L.snapshot_rows(ib, options(10), "now")
+    assert sum(r["bid"] is not None for r in rows) == 5
+    assert 1.0 + L.SETTLE <= clock.t < 1.0 + L.SETTLE + 0.5 < L.WAIT
+
+
+def test_no_quotes_in_the_first_batch_skips_the_rest_and_falls_back(tmp_path, monkeypatch):
+    monkeypatch.setenv("HT_DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(L, "settings", lambda: CFG)
+    monkeypatch.setattr(L, "CHUNK", 4)
+    clock = Clock()
+    monkeypatch.setattr(L, "time", SimpleNamespace(monotonic=clock.monotonic))
+    ib = LateIB(clock, lambda n: None)  # underlying priced, options dark (error 10197)
+    m = L.capture(date(2026, 11, 5), ib=ib, yahoo=fake_yahoo)
+    assert ib.option_reqs == 4 and clock.t < 2 * L.WAIT  # one batch, not seven
+    assert m["underlyings"]["SPY"]["source"] == "yahoo"
+
+
+def test_partial_chain_alerts_and_a_rerun_replaces_it_only_with_more(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("HT_DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(L, "settings", lambda: CFG)
+    clock = Clock()
+    monkeypatch.setattr(L, "time", SimpleNamespace(monotonic=clock.monotonic))
+    day = date(2026, 11, 5)
+    path = tmp_path / "ibkr" / "options" / "2026-11-05" / "SPY.parquet"
+
+    def partial():  # only the first 4 contracts quote: the pre-2026-11-23 symptom
+        return LateIB(clock, lambda n: 0.5 if n < 4 else None)
+
+    m = L.capture(day, ib=partial())
+    assert m["underlyings"]["SPY"]["quoted"] == 4 and L.thin(m) == ["SPY"]
+    assert L.missing(m) == []  # stored, but flagged
+    m = L.capture(day, ib=partial())  # retried, no better: the earlier capture stays
+    assert "keeping that" in capsys.readouterr().out and L.thin(m) == ["SPY"]
+    m = L.capture(day, ib=FakeIB())  # full chain: replaces it
+    assert L.thin(m) == [] and m["underlyings"]["SPY"]["quoted"] == len(pd.read_parquet(path))
+    L.capture(day, ib=partial())
+    assert "already captured" in capsys.readouterr().out
+    assert L.thin({"underlyings": {"QQQ": {"source": "yahoo", "quoted": 1, "contracts": 9}}}) == []
+
+
+# ---------- 0DTE snapshot ----------

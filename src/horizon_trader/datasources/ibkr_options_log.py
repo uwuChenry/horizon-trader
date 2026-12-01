@@ -10,8 +10,13 @@ For each underlying in config/options_log.yaml (plus any the forecast journal ha
 positions in): the next few weekly and monthly expiries, strikes on a moneyness grid around the
 price, and per contract bid/ask/sizes, last, volume, open interest and IBKR's model greeks/IV.
 Written to data/ibkr/options/<date>/<UNDERLYING>.parquet with a manifest.json; an underlying
-already captured that day is skipped (re-run to fill gaps). READ-ONLY: `readonly=True`
-connection with its own client id; it never places an order.
+already captured that day is skipped (re-run to fill gaps), unless IBKR quoted under THIN of
+its chain: that alerts and a re-run retries it. READ-ONLY: `readonly=True` connection with its
+own client id; it never places an order.
+
+Data gap: IBKR files from 2026-11-05 to 2026-11-23 hold quotes for only ~25% of their rows
+(the first ~100 contracts per underlying, i.e. mostly the nearest expiry; see snapshot_rows).
+The 2026-11-20 files are a complete Yahoo fallback.
 
 Fallback: an underlying IBKR can't quote (Gateway down, or error 10197 while a live IBKR login
 holds the shared market data) is taken from Yahoo instead: same expiries and strike grid,
@@ -39,8 +44,10 @@ from horizon_trader import config
 log = logging.getLogger(__name__)
 NY = ZoneInfo("America/New_York")
 CLIENT_ID = 33  # journal quotes use 31; keep ids distinct so both can run
-CHUNK = 80  # contracts per batch, under IBKR's ~100 simultaneous market-data lines
-WAIT = 3.0  # seconds per batch for quotes and greeks to arrive
+CHUNK = 80  # contracts per batch; fits next to the observer's 60 stock lines (no error 101)
+WAIT = 12.0  # at most this many seconds per batch ...
+SETTLE = 2.0  # ... and stop once no new quote or greeks arrived for this long
+THIN = 0.7  # an IBKR capture quoting less than this share of its contracts alerts and is retried
 GENERIC_TICKS = "100,101"  # option volume, open interest
 
 
@@ -130,13 +137,27 @@ def chain_params(ib, stock) -> tuple[list[str], list[float]]:
 
 
 def snapshot_rows(ib, contracts: list, captured: str) -> list[dict]:
-    """Stream a batch, wait for quotes and greeks, record whatever arrived, release the lines."""
+    """Stream a batch, wait until quotes and greeks stop arriving, record them, release the lines.
+
+    A fixed wait doesn't work: ib_async sends at most 45 messages a second, so a batch's
+    requests queue behind the previous batch's cancels, and IBKR then takes 0.5-3 s per option
+    quote. Until 2026-11-23 a fixed 3 s wait quoted only the first ~100 contracts of every
+    underlying (the first batch and part of the second, i.e. the nearest expiry). Now: stop when
+    every contract has a bid and greeks, or nothing new arrived for SETTLE seconds after the
+    first quote, and after WAIT seconds at most."""
     tickers = [ib.reqMktData(c, GENERIC_TICKS, False, False) for c in contracts]
-    deadline = time.monotonic() + WAIT
+    start = changed = time.monotonic()
+    seen = 0
     try:
-        while time.monotonic() < deadline:
+        while time.monotonic() - start < WAIT:
             ib.sleep(0.25)
-            if all(_num(t.bid) is not None and getattr(t, "modelGreeks", None) for t in tickers):
+            got = sum(
+                (_num(t.bid) is not None) + bool(getattr(t, "modelGreeks", None)) for t in tickers
+            )
+            now = time.monotonic()
+            if got != seen:
+                seen, changed = got, now
+            if got == 2 * len(tickers) or (got and now - changed >= SETTLE):
                 break
     finally:
         for c in contracts:
@@ -182,7 +203,10 @@ def capture_one(ib, symbol: str, today: date, cfg: dict) -> tuple[pd.DataFrame, 
     captured = datetime.now(UTC).isoformat(timespec="seconds")
     rows = []
     for i in range(0, len(contracts), CHUNK):
-        rows += snapshot_rows(ib, contracts[i : i + CHUNK], captured)
+        batch = snapshot_rows(ib, contracts[i : i + CHUNK], captured)
+        rows += batch
+        if i == 0 and all(r["bid"] is None and r["ask"] is None for r in batch):
+            break  # no data at all (error 10197): don't sit out WAIT on every batch
     df = pd.DataFrame(rows)
     if len(df):
         df["spot"] = spot
@@ -273,8 +297,8 @@ def capture(day: date | None = None, only: list[str] | None = None, ib=None, yah
             ib.reqMarketDataType(1)  # live only: a delayed snapshot isn't worth storing
         for sym in names:
             path = out / f"{sym}.parquet"
-            had_yahoo = manifest["underlyings"].get(sym, {}).get("source") == "yahoo"
-            if path.exists() and not had_yahoo:
+            prev = manifest["underlyings"].get(sym, {})
+            if path.exists() and not (prev.get("source") == "yahoo" or _thin(prev)):
                 print(f"  {sym}: already captured")
                 continue
             t0 = time.monotonic()
@@ -284,6 +308,10 @@ def capture(day: date | None = None, only: list[str] | None = None, ib=None, yah
                     df, meta = capture_one(ib, sym, day, cfg)
                 except Exception as exc:  # noqa: BLE001 - one bad name shouldn't stop the rest
                     df, meta = pd.DataFrame(), {"error": repr(exc)}
+            if path.exists() and _thin(prev) and (meta.get("quoted") or 0) <= prev["quoted"]:
+                print(f"  {sym}: retry quoted {meta.get('quoted') or 0}, no more than the "
+                      f"earlier {prev['quoted']}/{prev['contracts']}; keeping that")  # fmt: skip
+                continue
             if not (len(df) and meta.get("quoted")):
                 ibkr_error = meta.get("error") or "IBKR returned no quotes"
                 if path.exists():  # a Yahoo capture from an earlier run today: keep it
@@ -324,6 +352,16 @@ def from_yahoo(manifest: dict) -> list[str]:
     return sorted(sym for sym, meta in names.items() if meta.get("source") == "yahoo")
 
 
+def _thin(meta: dict) -> bool:
+    n = meta.get("contracts") or 0
+    return meta.get("source") == "ibkr" and n > 0 and (meta.get("quoted") or 0) < THIN * n
+
+
+def thin(manifest: dict) -> list[str]:
+    """IBKR captures that quoted under THIN of their contracts: a partial chain."""
+    return sorted(sym for sym, meta in manifest.get("underlyings", {}).items() if _thin(meta))
+
+
 def check(days: int = 20) -> pd.DataFrame:
     root = config.data_dir() / "ibkr" / "options"
     rows = []
@@ -353,15 +391,20 @@ def main() -> None:
     if now.weekday() >= 5 or not (9 * 60 + 35 <= now.hour * 60 + now.minute <= 16 * 60):
         print("warning: outside 9:35-16:00 ET on a weekday; quotes will be missing or stale")
     m = capture(only=a.only)
-    lost, yahoo = missing(m), from_yahoo(m)
+    lost, yahoo, partial = missing(m), from_yahoo(m), thin(m)
     ok = len(m["underlyings"]) - len(lost)
     print(f"{ok}/{len(m['underlyings'])} underlyings captured -> {out_dir(now.date().isoformat())}")
-    if lost or yahoo:
-        # Exit 1 so the job alerts. A rerun before 16:00 ET skips names already on IBKR and
-        # retries IBKR for the Yahoo ones.
+    if lost or yahoo or partial:
+        # Exit 1 so the job alerts. A rerun before 16:00 ET skips names fully on IBKR and
+        # retries IBKR for the Yahoo and partial ones.
         if yahoo:
             print(f"ERROR: IBKR had no data; Yahoo fallback (~15 min delayed, no greeks) for "
                   f"{', '.join(yahoo)}", flush=True)  # fmt: skip
+        if partial:
+            u = m["underlyings"]
+            print(f"ERROR: IBKR quoted under {THIN:.0%} of the chain for "
+                  + ", ".join(f"{s} {u[s]['quoted']}/{u[s]['contracts']}" for s in partial),
+                  flush=True)  # fmt: skip
         if lost:
             print(f"ERROR: no chain stored at all for {', '.join(lost)}", flush=True)
         print("rerun before 16:00 ET: `uv run python -m horizon_trader.ops.jobs options_log`")
