@@ -78,9 +78,14 @@ def save_run(
     info |= {"start": str(equity.index[0].date()), "end": str(equity.index[-1].date())}
     (path / "meta.json").write_text(json.dumps(info, indent=2, default=str), encoding="utf-8")
     write_manifest(
-        path / "result.json", id=f"backtest:{path.name}", name=name, kind="backtest",
-        bundle_id=path.name, description=info.get("strategy", ""),
-        start=info["start"], end=info["end"],
+        path / "result.json",
+        id=f"backtest:{path.name}",
+        name=name,
+        kind="backtest",
+        bundle_id=path.name,
+        description=info.get("strategy", ""),
+        start=info["start"],
+        end=info["end"],
         include=["*.parquet", "meta.json", "tables/*.parquet"],
     )
     return path
