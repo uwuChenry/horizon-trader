@@ -89,7 +89,7 @@ def journal() -> dict:
         "summary": _json(root / "summary.json"),
         "days": _days(),
         "positions": table(_positions()),
-        "forecasts": table(forecasts, limit=500) if len(forecasts) else None,
+        "forecasts": table(forecasts) if len(forecasts) else None,  # all rows: the page filters
         "equity": points(equity),
     })  # fmt: skip
 

@@ -1,6 +1,6 @@
 import clsx from "clsx";
 import { Minus, TrendingDown, TrendingUp } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Markdown } from "../components/Markdown";
 import { Callout, Card, CardTitle, DataTable, Empty, ErrorState, Kpi, KpiRow, Loading, PageHeader, Segmented, Select, Tabs } from "../components/ui";
@@ -15,7 +15,7 @@ import {
   type V2Stat,
 } from "../lib/api";
 import { compact, fixed, money, pct, tone } from "../lib/format";
-import { JournalVersion } from "./Journal";
+import { columnOptions, FilterBar, filterTable, hitStats, HORIZONS, JournalVersion, type Horizon } from "./Journal";
 
 const BASE = "research/journal_v2/README.md";
 const KEYS = ["SPY_1", "QQQ_1", "SPY_5", "QQQ_5", "SPY_20", "QQQ_20"];
@@ -346,14 +346,29 @@ function History({ days, onPick }: { days: V2DayRow[]; onPick: (d: string) => vo
 
 const STAT_COLS = ["segment", "segment_start", "source", "horizon", "days", "calls", "scored", "hit_rate", "always_up", "always_down", "brier", "brier_always_54", "yesterday_direction", "v1_same_calls"] as const;
 
+const SOURCE_LABEL: Record<string, string> = { vote: "Vote", astra: "Astra", claude: "Claude" };
+
 function ScoreTab({ data }: { data: JournalV2Payload }) {
-  const rows = data.summary?.rows ?? [];
+  const [horizon, setHorizon] = useState<Horizon>("all");
+  const [ticker, setTicker] = useState("all");
+  const [source, setSource] = useState("all");
+  const rows = (data.summary?.rows ?? []).filter((r) => (horizon === "all" || r.horizon === horizon) && (source === "all" || r.source === source));
   const t: Table = { columns: [...STAT_COLS], rows: rows.map((r) => STAT_COLS.map((c) => (r as Record<string, unknown>)[c] ?? null)), total: rows.length };
   const rate = (v: unknown) => pct(v, 0);
+  const shown = useMemo(
+    () => (data.forecasts ? filterTable(data.forecasts, { horizon_days: horizon, ticker, source }) : null),
+    [data.forecasts, horizon, ticker, source],
+  );
+  const sub = shown && hitStats(shown, (get) => (get("ret") == null ? null : Number(get("ret"))));
   return (
     <div className="space-y-4">
+      <FilterBar stats={sub ?? null}>
+        <Segmented size="sm" value={horizon} onChange={setHorizon} options={HORIZONS} />
+        <Segmented size="sm" value={ticker} onChange={setTicker} options={columnOptions(data.forecasts, "ticker")} />
+        <Segmented size="sm" value={source} onChange={setSource} options={columnOptions(data.forecasts, "source", (v) => SOURCE_LABEL[v] ?? v)} />
+      </FilterBar>
       <Card>
-        <CardTitle sub="Per test segment (prompt_sha), model and horizon, scored on exactly the calls made. Baselines: always-up, always-down, same direction as today, v1 on the same day and ticker; Brier vs a constant 54%. KILL at 120 run days, PASS needs ~400 vote calls.">
+        <CardTitle sub="Per test segment (prompt_sha), model and horizon, scored on exactly the calls made, pooled over SPY and QQQ (the line above has the ticker filter, all segments). Baselines: always-up, always-down, same direction as today, v1 on the same day and ticker; Brier vs a constant 54%. KILL at 120 run days, PASS needs ~400 vote calls.">
           Scorecard
         </CardTitle>
         {rows.length ? (
@@ -380,15 +395,15 @@ function ScoreTab({ data }: { data: JournalV2Payload }) {
             ]}
           />
         ) : (
-          <Empty>Nothing scored yet.</Empty>
+          <Empty>Nothing scored in this filter yet.</Empty>
         )}
       </Card>
-      {data.forecasts && (
+      {shown && (
         <Card>
-          <CardTitle sub="Every forecast of each model and the vote; outcome columns fill in once the horizon has passed">All forecasts</CardTitle>
+          <CardTitle sub={`${shown.total} of ${data.forecasts!.total} forecasts (each model and the vote); outcome columns fill in once the horizon has passed`}>Forecasts</CardTitle>
           <DataTable
             dense
-            data={data.forecasts}
+            data={shown}
             rowClass={(r) => (r.source === "vote" ? "font-medium" : "text-muted")}
             columns={[
               { key: "date", label: "Date" },

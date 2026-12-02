@@ -1,14 +1,79 @@
 import clsx from "clsx";
 import { CircleCheck, CircleX, Scale, TrendingDown, TrendingUp } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { TimeChart } from "../components/charts";
 import { Markdown } from "../components/Markdown";
 import { Callout, Card, CardTitle, DataTable, Empty, ErrorState, Kpi, Loading, PageHeader, Segmented, Select, Tabs } from "../components/ui";
-import { useJournal, useJournalDay, type JournalDayRow, type JournalForecastStat, type JournalPayload } from "../lib/api";
+import { useJournal, useJournalDay, type JournalDayRow, type JournalForecastStat, type JournalPayload, type Table } from "../lib/api";
 import { fixed, money, pct, tone } from "../lib/format";
 
 const BASE = "research/forecast_journal/README.md";
+
+export type Horizon = "all" | 1 | 5 | 20;
+export const HORIZONS: { value: Horizon; label: string }[] = [
+  { value: "all", label: "All horizons" },
+  { value: 1, label: "1d" },
+  { value: 5, label: "5d" },
+  { value: 20, label: "20d" },
+];
+
+/** Rows of a forecast table whose columns equal every filter value that isn't "all". */
+export function filterTable(t: Table, filters: Record<string, string | number>): Table {
+  const tests = Object.entries(filters)
+    .filter(([, v]) => v !== "all")
+    .map(([k, v]) => [t.columns.indexOf(k), v] as const)
+    .filter(([i]) => i >= 0);
+  const rows = t.rows.filter((r) => tests.every(([i, v]) => r[i] === v));
+  return { columns: t.columns, rows, total: rows.length };
+}
+
+/** "all" plus each distinct value of a column, in first-seen order. */
+export function columnOptions(t: Table | null | undefined, col: string, label: (v: string) => string = (v) => v) {
+  const i = t ? t.columns.indexOf(col) : -1;
+  const seen = i < 0 ? [] : [...new Set(t!.rows.map((r) => String(r[i])))];
+  return [{ value: "all", label: "All" }, ...seen.map((v) => ({ value: v, label: label(v) }))];
+}
+
+type HitStats = { n: number; hit: number; up: number; down: number } | null;
+
+/** Hit rate of the scored rows (hit not null), with always-up/always-down on the same rows.
+ * `outcome` returns the move the call was judged on (> 0 = up), or null if unknown. */
+export function hitStats(t: Table, outcome: (get: (col: string) => unknown) => number | null): HitStats {
+  const hitAt = t.columns.indexOf("hit");
+  let n = 0;
+  let hits = 0;
+  let ups = 0;
+  let downs = 0;
+  for (const r of t.rows) {
+    if (r[hitAt] == null) continue;
+    const o = outcome((c) => r[t.columns.indexOf(c)]);
+    n += 1;
+    hits += Number(r[hitAt]);
+    if (o != null && o > 0) ups += 1;
+    if (o != null && o < 0) downs += 1;
+  }
+  return n ? { n, hit: hits / n, up: ups / n, down: downs / n } : null;
+}
+
+/** Filter controls on the left, the filtered rows' hit rate on the right. */
+export function FilterBar({ stats, children }: { stats: HitStats; children: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {children}
+      <span className="ml-auto text-xs text-muted">
+        {stats ? (
+          <>
+            <b className={tone(stats.hit - Math.max(stats.up, stats.down))}>hit {pct(stats.hit, 0)}</b> on {stats.n} scored · always-up {pct(stats.up, 0)} · always-down{" "}
+            {pct(stats.down, 0)}
+          </>
+        ) : (
+          "nothing scored in this filter yet"
+        )}
+      </span>
+    </div>
+  );
+}
 
 /** Switch between the v1 journal (15:00, one model team) and v2 (14:30, two-model vote). */
 export function JournalVersion({ value }: { value: "v1" | "v2" }) {
@@ -270,20 +335,30 @@ function History({ days, onPick }: { days: JournalDayRow[]; onPick: (d: string) 
 
 function ForecastTab({ data }: { data: JournalPayload }) {
   const s = data.summary;
+  const [horizon, setHorizon] = useState<Horizon>("all");
+  const [ticker, setTicker] = useState("all");
+  const stats = (s?.forecasts ?? []).filter((f) => horizon === "all" || f.horizon === horizon);
+  const shown = useMemo(() => (data.forecasts ? filterTable(data.forecasts, { horizon_days: horizon, ticker }) : null), [data.forecasts, horizon, ticker]);
+  // A call vs a benchmark is judged on the return minus the benchmark's (bench_ret is empty without one).
+  const sub = shown && hitStats(shown, (get) => (get("ret") == null ? null : Number(get("ret")) - Number(get("bench_ret") ?? 0)));
   return (
     <div className="space-y-4">
+      <FilterBar stats={sub ?? null}>
+        <Segmented size="sm" value={horizon} onChange={setHorizon} options={HORIZONS} />
+        <Segmented size="sm" value={ticker} onChange={setTicker} options={columnOptions(data.forecasts, "ticker")} />
+      </FilterBar>
       <Card>
-        <CardTitle sub="Hit = the call's direction was right. Always-up = the hit rate of calling 'up' on the same forecasts. t uses every h-th forecast so windows don't overlap.">
+        <CardTitle sub="Hit = the call's direction was right. Always-up = the hit rate of calling 'up' on the same forecasts. t uses every h-th forecast so windows don't overlap. Pooled over tickers: the line above has the ticker filter.">
           Scorecard
         </CardTitle>
-        {s && s.forecasts.some((f) => f.n) ? (
+        {stats.some((f) => f.n) ? (
           <DataTable
             dense
             maxHeight={null}
             data={{
               columns: ["horizon", "group", "n", "hit_rate", "always_up_hit_rate", "mean_edge_pct", "t_nonoverlap", "n_nonoverlap"],
-              rows: s.forecasts.map((f) => [f.horizon, f.group, f.n, f.hit_rate, f.always_up_hit_rate, f.mean_edge_pct, f.t_nonoverlap, f.n_nonoverlap]),
-              total: s.forecasts.length,
+              rows: stats.map((f) => [f.horizon, f.group, f.n, f.hit_rate, f.always_up_hit_rate, f.mean_edge_pct, f.t_nonoverlap, f.n_nonoverlap]),
+              total: stats.length,
             }}
             columns={[
               { key: "horizon", label: "Horizon", render: (v) => `${v}d` },
@@ -297,15 +372,15 @@ function ForecastTab({ data }: { data: JournalPayload }) {
             ]}
           />
         ) : (
-          <Empty>Nothing scored yet: the first 5-day calls resolve a week after the first run.</Empty>
+          <Empty>Nothing scored at this horizon yet.</Empty>
         )}
       </Card>
-      {data.forecasts && (
+      {shown && (
         <Card>
-          <CardTitle sub="Every forecast; outcome columns fill in once the horizon has passed">All forecasts</CardTitle>
+          <CardTitle sub={`${shown.total} of ${data.forecasts!.total} forecasts; outcome columns fill in once the horizon has passed`}>Forecasts</CardTitle>
           <DataTable
             dense
-            data={data.forecasts}
+            data={shown}
             columns={[
               { key: "date", label: "Date" },
               { key: "ticker", label: "Ticker" },

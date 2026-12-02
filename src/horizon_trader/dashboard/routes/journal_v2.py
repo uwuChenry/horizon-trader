@@ -99,7 +99,7 @@ def journal_v2() -> dict:
         "summary": _json(root / "summary.json"),
         "days": _days(),
         "trades": _trades(),
-        "forecasts": table(forecasts, limit=1000) if len(forecasts) else None,
+        "forecasts": table(forecasts) if len(forecasts) else None,  # all rows: the page filters
     })  # fmt: skip
 
 
